@@ -1,4 +1,5 @@
 import QtQuick
+import "FlakePanels.js" as Panels
 import "shared" as UI
 
 Item {
@@ -2539,7 +2540,18 @@ Item {
         });
     }
 
-    property string _notifiedUpdates: ""
+    property string lastAnnouncement: ""
+    property bool sharePanelChecks: false
+    property string panelKey: ""
+    property bool pollLeader: false
+    readonly property int pollInterval: Math.max(60, root.settings.checkInterval || 3600) * 1000
+    readonly property string pollKey: root.initialized && root.sharePanelChecks && root.isNixOS && root.settings.showFlakeSection && root.flakePath !== "" ? root.flakeCacheName : ""
+    onPollKeyChanged: Panels.update(root)
+    onPollIntervalChanged: {
+        if (root.panelKey)
+            Panels.update(root);
+    }
+    Component.onDestruction: Panels.leave(root)
     // Last probe output applied, so hiding an input can patch it without probing again.
     property string _probeRaw: ""
     // Set while the list is changed in a way that needs no new probe.
@@ -2667,10 +2679,8 @@ Item {
             }
         }
 
-        const signature = JSON.stringify(updates);
-        const announce = signature !== root._notifiedUpdates;
-        root._notifiedUpdates = signature;
-        if (updates.length > 0 && announce && !quiet)
+        const signature = updates.map(u => JSON.stringify([u.input, u.revisionKey])).sort().join("\n");
+        if (Panels.announce(root, signature, quiet))
             root.notify(qsTr("Nix — flake updates available"), (updates.length === 1 ? qsTr("1 flake input has updates available") : qsTr("%1 flake inputs have updates available").arg(updates.length)), false);
     }
 
@@ -2678,7 +2688,7 @@ Item {
         id: flakeRetryTimer
         interval: 15000
         repeat: false
-        onTriggered: root.checkFlakeUpdates(true)
+        onTriggered: Panels.check(root, true)
     }
 
     property var updatingInputs: []
@@ -3806,7 +3816,7 @@ Item {
         id: initialFlakeCheckTimer
         interval: 30000
         repeat: false
-        onTriggered: root.checkFlakeUpdates()
+        onTriggered: Panels.check(root, false)
     }
 
     onExpandedChanged: {
@@ -3867,10 +3877,10 @@ Item {
     }
     // Full network probe on the configured interval.
     Timer {
-        interval: Math.max(60, root.settings.checkInterval || 3600) * 1000
-        running: root.isNixOS && root.autoStart && root.settings.showFlakeSection && root.flakePath !== ""
+        interval: root.pollInterval
+        running: root.autoStart && (root.sharePanelChecks ? root.pollLeader : root.isNixOS && root.settings.showFlakeSection && root.flakePath !== "")
         repeat: true
-        onTriggered: root.checkFlakeUpdates()
+        onTriggered: Panels.check(root, false)
     }
 
     // Cross-instance sync via inotifywait: starts a one-shot shell that blocks
