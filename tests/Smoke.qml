@@ -463,7 +463,77 @@ Window {
             }
             if (stage === 39)
                 win.capture("updates-cve");
-            if (stage === 40)
+            if (stage === 40) {
+                win.width = 466;
+                win.height = 666;
+                cfg.configRepoPath = "/home/you/nixos-config";
+                app.openPush();
+            }
+            if (stage === 41)
+                core.gitStatus = {
+                    isError: false,
+                    repo: "/home/you/nixos-config",
+                    branch: "main",
+                    upstream: "origin/main",
+                    ahead: 1,
+                    behind: 0,
+                    clean: false,
+                    files: [
+                        {
+                            status: " M",
+                            path: "flake.lock"
+                        },
+                        {
+                            status: " M",
+                            path: "hosts/laptop/default.nix"
+                        },
+                        {
+                            status: " M",
+                            path: "home/zsh.nix"
+                        },
+                        {
+                            status: "??",
+                            path: "modules/podman.nix"
+                        }
+                    ]
+                };
+            if (stage === 42)
+                win.capture("push");
+            if (stage === 43) {
+                // Committed here, refused by the remote.
+                core.gitStatus = core.parseGitStatus("branch=main\nupstream=origin/main\nahead=2\nbehind=0\n\x1e\n");
+                core.pushResult = {
+                    ok: false,
+                    output: "→ git add -A\n→ git commit -m update config\n[main 4e1f9a2] update config\n 4 files changed, 41 insertions(+), 19 deletions(-)\n→ git push\nTo github.com:you/nixos-config.git\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to 'github.com:you/nixos-config.git'\nhint: Updates were rejected because the remote contains work that you do not\nhint: have locally. Integrate the remote changes (e.g. 'git pull ...') before pushing again.",
+                    why: "The remote has commits you do not have here yet. Bring them in, then push again.",
+                    fix: "git -C /home/you/nixos-config pull --rebase"
+                };
+            }
+            if (stage === 44)
+                win.capture("push-failed");
+            if (stage === 45) {
+                core.pushResult = null;
+                core.gitStatus = core.parseGitStatus("branch=main\nupstream=origin/main\nahead=0\nbehind=2\n\x1e\n M flake.lock\n D hosts/old/default.nix\n?? modules/podman.nix\n");
+                win.width = 380;
+                win.height = 480;
+            }
+            if (stage === 46)
+                win.capture("push-narrow");
+            if (stage === 47) {
+                win.width = 466;
+                win.height = 666;
+                core.gitStatus = core.parseGitStatus("branch=main\nupstream=origin/main\nahead=0\nbehind=0\n\x1e\n");
+            }
+            if (stage === 48)
+                win.capture("push-done");
+            if (stage === 49) {
+                app.closePush();
+                core.isNixOS = true;
+                core.activeViewMode = "updates";
+            }
+            if (stage === 50)
+                win.capture("push-footer");
+            if (stage === 51)
                 Qt.quit();
         }
     }
