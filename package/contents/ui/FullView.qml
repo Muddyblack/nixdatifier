@@ -111,14 +111,16 @@ Pane {
     // Invoked from a timeline card's right-click "Compare with…" menu.
     // Switches to the Diff tab, pre-populates A and B, and triggers the diff fetch.
     function openCompareInDiffTab(genA, genB) {
-        diffTab.selectPair(genA, genB);
         fullView.viewModeChanged("diff");
+        (diffTab.item as DiffTab).selectPair(genA, genB);
         fullView.compareRequested(genA, genB);
     }
 
     // Pending action for inline confirm bar
     property int pendingGenNum: -1
     property string pendingAction: ""
+    // Red only for what cannot be undone.
+    readonly property color pendingTone: pendingAction === "delete" || (pendingCleanup !== "" && pendingCleanup !== "optimise") ? UI.Theme.negative : UI.Theme.changed
     property string pendingCleanup: ""
 
     // Pairwise diff state for the Diff tab
@@ -278,7 +280,7 @@ Pane {
         commandsOpen = false;
         pushOpen = false;
         rebuildOpen = true;
-        rebuildView.focusBack();
+        (rebuildView.item as RebuildView).focusBack();
     }
     function closeRebuild() {
         rebuildOpen = false;
@@ -287,7 +289,7 @@ Pane {
     property bool commandsOpen: false
     function openCommands() {
         commandsOpen = true;
-        commandsView.focusBack();
+        (commandsView.item as CommandsView).focusBack();
     }
     function closeCommands() {
         commandsOpen = false;
@@ -298,7 +300,7 @@ Pane {
         commandsOpen = false;
         rebuildOpen = false;
         pushOpen = true;
-        pushView.focusBack();
+        (pushView.item as PushView).focusBack();
     }
     function closePush() {
         pushOpen = false;
@@ -321,38 +323,38 @@ Pane {
         {
             key: "health",
             label: qsTr("System health"),
-            hint: fullView.isNixOS ? qsTr("Reboots, /boot space, caches and failed units.") : qsTr("Nix, profiles, caches and failed units."),
+            hint: fullView.isNixOS ? qsTr("Reboots, /boot, caches, failed units, CVEs") : qsTr("Nix, profiles, caches, failed units"),
             glyph: "ic_check"
-        },
-        {
-            key: "devenv",
-            label: qsTr("Dev environments"),
-            hint: qsTr("direnv, flakes and shells of any project folder."),
-            glyph: "ic_folder"
-        },
-        {
-            key: "secrets",
-            label: qsTr("Secrets"),
-            hint: qsTr("Inspect deployed and source secrets."),
-            glyph: "ic_secrets"
-        },
-        {
-            key: "hash",
-            label: qsTr("Hash calculator"),
-            hint: qsTr("Hashes for URLs, files, and store paths."),
-            glyph: "ic_hash"
         },
         {
             key: "history",
             label: qsTr("Rebuild history"),
-            hint: qsTr("Review past rebuild and update output."),
+            hint: qsTr("Past rebuilds and updates with output"),
             glyph: "ic_history"
         },
         {
             key: "profile",
             label: qsTr("Your packages"),
-            hint: qsTr("Install, upgrade and remove what is in your user profile."),
+            hint: qsTr("Install, upgrade, remove in your profile"),
             glyph: "ic_outline_box"
+        },
+        {
+            key: "devenv",
+            label: qsTr("Dev environments"),
+            hint: qsTr("direnv, flakes and shells of a project"),
+            glyph: "ic_folder"
+        },
+        {
+            key: "secrets",
+            label: qsTr("Secrets"),
+            hint: qsTr("Deployed and source secrets"),
+            glyph: "ic_secrets"
+        },
+        {
+            key: "hash",
+            label: qsTr("Hash calculator"),
+            hint: qsTr("For URLs, files and store paths"),
+            glyph: "ic_hash"
         },
         {
             key: "storeusage",
@@ -372,11 +374,33 @@ Pane {
         const match = nixosVersion.match(/^\d{2}\.\d{2}/);
         return nixosVersion ? "NixOS " + (match ? match[0] : nixosVersion) : "NixOS";
     }
+    readonly property string systemLine: [releaseLabel, uptime && width >= 440 * fs ? qsTr("up %1").arg(uptime) : "", lastActivationTime && width >= 440 * fs ? qsTr("switched %1").arg(shortActivation()) : ""].filter(t => t !== "").join("  ·  ")
+    // What waits to be committed or pushed in the config repository.
+    readonly property int pendingPush: gitStatus && !gitStatus.isError ? (gitStatus.files || []).length + (gitStatus.ahead || 0) : 0
+    // The footer's one-line answer to "is there anything to do?".
+    readonly property string idleStatus: {
+        const storage = storeLabel + qsTr(" logical  ·  ≈ %1 reclaimable").arg(reclaimableLabel);
+        if (!isNixOS || !showFlakeSection)
+            return storage;
+        if (flakeUpdates.length)
+            return flakeUpdates.length === 1 ? qsTr("1 update available") : qsTr("%1 updates available").arg(flakeUpdates.length);
+        return lastFlakeCheckTime ? qsTr("Up to date · checked %1").arg(lastFlakeCheckTime) : storage;
+    }
     function shortActivation() {
         const m = lastActivationTime.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
         return m ? Qt.formatDateTime(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])), "d MMM, hh:mm") : lastActivationTime;
     }
     clip: true
+    Binding {
+        target: UI.Theme
+        property: "translucent"
+        value: !fullView.showBg || fullView.bgColor.a < .85
+    }
+    Binding {
+        target: UI.Theme
+        property: "onLight"
+        value: UI.Theme.luminance(fullView.textColor) < .18
+    }
     Rectangle {
         anchors.fill: parent
         radius: fullView.bgRadius
@@ -393,14 +417,14 @@ Pane {
             Layout.fillWidth: true
             Layout.leftMargin: fullView.contentMargin
             Layout.rightMargin: fullView.contentMargin
-            Layout.topMargin: 20
+            Layout.topMargin: 16
             spacing: 0
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 11
                 UI.Flake {
-                    implicitWidth: 31
-                    implicitHeight: 31
+                    implicitWidth: 34
+                    implicitHeight: 34
                     working: fullView.isSpinning && fullView.uiActive
                     motion: fullView.enableMotion
                     style: fullView.iconStyle
@@ -408,14 +432,17 @@ Pane {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 5
+                    spacing: 3
                     Text {
                         objectName: "widgetTitle"
-                        text: "Nixdatifier"
+                        Layout.fillWidth: true
+                        // The machine is the title; with several, the picker below names it.
+                        text: fullView.hasHosts || !fullView.hostname ? "Nixdatifier" : fullView.hostname
+                        textFormat: Text.PlainText
                         color: fullView.textColor
                         font.pixelSize: 16 * fullView.fs
                         font.weight: Font.DemiBold
-                        font.letterSpacing: -.4
+                        elide: Text.ElideRight
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -445,21 +472,21 @@ Pane {
                                 visible: fullView.bootedGenNum > 0
                                 text: "#" + fullView.bootedGenNum
                                 color: UI.Theme.positive
-                                font.pixelSize: 10 * fullView.fs
+                                font.pixelSize: 11 * fullView.fs
                                 font.weight: Font.Medium
                             }
                             Text {
                                 visible: parent.hasNext && fullView.bootedGenNum > 0
                                 text: "→"
-                                color: "#71849b"
-                                font.pixelSize: 10 * fullView.fs
+                                color: UI.Theme.faint
+                                font.pixelSize: 11 * fullView.fs
                             }
                             Text {
                                 objectName: "nextGenerationLabel"
                                 visible: parent.hasNext
                                 text: "#" + fullView.activeGenNum
                                 color: UI.Theme.changed
-                                font.pixelSize: 10 * fullView.fs
+                                font.pixelSize: 11 * fullView.fs
                                 font.weight: Font.Medium
                             }
                             Text {
@@ -467,7 +494,7 @@ Pane {
                                 visible: fullView.runningTestBuild
                                 text: qsTr("· test build")
                                 color: UI.Theme.highlightColor
-                                font.pixelSize: 10 * fullView.fs
+                                font.pixelSize: 11 * fullView.fs
                                 font.weight: Font.Medium
                             }
                             HoverHandler {
@@ -478,16 +505,41 @@ Pane {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: fullView.releaseLabel
+                            text: fullView.systemLine
                             color: UI.Theme.muted
-                            font.pixelSize: 10 * fullView.fs
+                            font.pixelSize: 11 * fullView.fs
                             elide: Text.ElideRight
-                            ToolTip.text: fullView.nixosVersion
+                            ToolTip.text: [fullView.nixosVersion, fullView.uptime ? qsTr("Up %1").arg(fullView.uptime) : "", fullView.lastActivationTime ? qsTr("Last switched %1").arg(fullView.lastActivationTime) : ""].filter(t => t !== "").join("\n")
                             ToolTip.visible: versionHover.hovered
                             HoverHandler {
                                 id: versionHover
                             }
                         }
+                    }
+                }
+                Item {
+                    visible: !!fullView.userFacePath
+                    implicitWidth: 24
+                    implicitHeight: 24
+                    Image {
+                        id: faceImage
+                        anchors.fill: parent
+                        source: fullView.userFacePath ? "file://" + fullView.userFacePath : ""
+                        fillMode: Image.PreserveAspectCrop
+                        visible: false
+                    }
+                    Rectangle {
+                        id: faceMask
+                        anchors.fill: parent
+                        radius: width / 2
+                        visible: false
+                        layer.enabled: true
+                    }
+                    MultiEffect {
+                        anchors.fill: parent
+                        source: faceImage
+                        maskEnabled: true
+                        maskSource: faceMask
                     }
                 }
                 RowLayout {
@@ -524,13 +576,6 @@ Pane {
                             id: moreMenu
                             y: moreButton.height
                             MenuItem {
-                                text: qsTr("Refresh generations list")
-                                enabled: !fullView.isLoadingGens
-                                visible: fullView.isNixOS
-                                height: visible ? implicitHeight : 0
-                                onTriggered: fullView.refreshRequested()
-                            }
-                            MenuItem {
                                 text: qsTr("Check flake for updates")
                                 enabled: !fullView.isCheckingFlake
                                 visible: fullView.isNixOS && fullView.showFlakeSection
@@ -538,16 +583,15 @@ Pane {
                                 onTriggered: fullView.checkFlakeRequested()
                             }
                             MenuItem {
-                                text: qsTr("Configure widget…")
-                                onTriggered: fullView.configureRequested()
-                            }
-                            MenuItem {
                                 text: qsTr("Clean up Nix store…")
                                 visible: fullView.isNixOS
                                 height: visible ? implicitHeight : 0
                                 onTriggered: cleanupMenu.open()
                             }
-                            MenuSeparator {}
+                            MenuSeparator {
+                                visible: fullView.isNixOS
+                                height: visible ? implicitHeight : 0
+                            }
                             MenuItem {
                                 text: qsTr("KDE Store Page")
                                 onTriggered: Qt.openUrlExternally("https://store.kde.org/p/2360222/")
@@ -560,95 +604,14 @@ Pane {
                     }
                 }
             }
-            Flow {
-                Layout.fillWidth: true
-                Layout.topMargin: 13
-                spacing: 12
-                Row {
-                    spacing: 5
-                    Item {
-                        visible: !!fullView.userFacePath
-                        width: 12
-                        height: 12
-                        Image {
-                            id: faceImage
-                            anchors.fill: parent
-                            source: fullView.userFacePath ? "file://" + fullView.userFacePath : ""
-                            fillMode: Image.PreserveAspectCrop
-                            visible: false
-                        }
-                        Rectangle {
-                            id: faceMask
-                            anchors.fill: parent
-                            radius: width / 2
-                            visible: false
-                        }
-                        MultiEffect {
-                            anchors.fill: parent
-                            source: faceImage
-                            maskEnabled: true
-                            maskSource: faceMask
-                        }
-                    }
-                    UI.Icon {
-                        visible: !fullView.userFacePath
-                        source: "user-identity"
-                        width: 12
-                        height: 12
-                        isMask: true
-                        color: "#7286a3"
-                    }
-                    Text {
-                        text: fullView.hostname || "—"
-                        color: "#a2b0c5"
-                        font.pixelSize: 10 * fullView.fs
-                    }
-                }
-                Row {
-                    visible: !!fullView.uptime
-                    spacing: 5
-                    UI.Icon {
-                        source: "clock"
-                        width: 12
-                        height: 12
-                        isMask: true
-                        color: "#7286a3"
-                    }
-                    Text {
-                        text: qsTr("Up %1").arg(fullView.uptime)
-                        color: "#a2b0c5"
-                        font.pixelSize: 10 * fullView.fs
-                    }
-                }
-                Row {
-                    visible: !!fullView.lastActivationTime
-                    spacing: 5
-                    UI.Icon {
-                        source: "view-calendar"
-                        width: 12
-                        height: 12
-                        isMask: true
-                        color: "#7286a3"
-                    }
-                    Text {
-                        text: qsTr("Switched %1").arg(fullView.shortActivation())
-                        color: "#8d9db4"
-                        font.pixelSize: 9 * fullView.fs
-                        ToolTip.text: fullView.lastActivationTime
-                        ToolTip.visible: activationHover.hovered
-                        HoverHandler {
-                            id: activationHover
-                        }
-                    }
-                }
-            }
             Rectangle {
                 visible: fullView.pendingAction !== "" || fullView.pendingCleanup !== ""
                 Layout.fillWidth: true
                 Layout.topMargin: visible ? 10 : 0
                 implicitHeight: confirmRow.implicitHeight + 20
                 radius: 8
-                color: "#18edcc8a"
+                color: UI.Theme.wash(fullView.pendingTone, .1)
+                border.color: UI.Theme.wash(fullView.pendingTone, .35)
                 RowLayout {
                     id: confirmRow
                     anchors.fill: parent
@@ -657,7 +620,7 @@ Pane {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: fullView.textColor
-                        font.pixelSize: fullView.fpx(9)
+                        font.pixelSize: fullView.fpx(10)
                         text: fullView.pendingCleanup ? (fullView.currentHost !== "" ? qsTr("On %1: ").arg(fullView.currentHost) : "") + (fullView.pendingCleanup === "gc" ? qsTr("Collect unused store paths? Existing generations are kept.") : fullView.pendingCleanup === "gc-14d" ? qsTr("Remove generations older than 14 days from the profiles Nix can access, then collect unused paths? Each profile’s current generation is kept.") : fullView.pendingCleanup === "gc-all" ? qsTr("Remove all non-current generations from the profiles Nix can access, then collect unused paths? Removed rollback points cannot be restored by this app.") : fullView.pendingCleanup === "optimise" ? qsTr("Replace identical files in the Nix store with hard links to one copy? Nothing is deleted; it reads the whole store and can take a while.") : qsTr("Run custom cleanup: %1").arg(fullView.gcCustomCommand)) : (fullView.currentHost !== "" ? qsTr("%1 generation #%2 on %3?").arg(fullView.pendingAction === "delete" ? qsTr("Delete") : fullView.pendingAction === "switch" ? qsTr("Activate now") : qsTr("Set next boot to")).arg(fullView.pendingGenNum).arg(fullView.currentHost) : qsTr("%1 generation #%2?").arg(fullView.pendingAction === "delete" ? qsTr("Delete") : fullView.pendingAction === "switch" ? qsTr("Activate now") : qsTr("Set next boot to")).arg(fullView.pendingGenNum))
                     }
                     UI.ActionButton {
@@ -665,8 +628,10 @@ Pane {
                         onClicked: fullView.pendingCleanup ? fullView.cancelCleanup() : fullView.cancelPending()
                     }
                     UI.ActionButton {
-                        text: qsTr("Confirm")
+                        objectName: "confirmPending"
+                        text: fullView.pendingCleanup === "optimise" ? qsTr("Optimise") : fullView.pendingCleanup ? qsTr("Clean up") : fullView.pendingAction === "delete" ? qsTr("Delete") : fullView.pendingAction === "switch" ? qsTr("Activate") : qsTr("Set boot")
                         primary: true
+                        accent: fullView.pendingTone
                         enabled: !fullView.isBusy
                         onClicked: fullView.pendingCleanup ? fullView.confirmCleanup(fullView.pendingCleanup) : fullView.confirmPending()
                     }
@@ -686,14 +651,14 @@ Pane {
             Item {
                 objectName: "navigation"
                 Layout.fillWidth: true
-                Layout.topMargin: 12
+                Layout.topMargin: 8
                 implicitHeight: 42 * fullView.fs
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     height: 1
-                    color: "#0dffffff"
+                    color: UI.Theme.line
                 }
                 Flickable {
                     anchors.fill: parent
@@ -719,12 +684,6 @@ Pane {
                                     nixosOnly: true
                                 },
                                 {
-                                    key: "diff",
-                                    label: qsTr("Compare"),
-                                    glyph: "ic_outline_compare",
-                                    nixosOnly: true
-                                },
-                                {
                                     key: "impermanence",
                                     label: qsTr("Persistent folders"),
                                     glyph: "ic_disk",
@@ -742,8 +701,8 @@ Pane {
                                 objectName: "tab-" + modelData.key
                                 text: modelData.label
                                 glyph: fullView.svg(modelData.glyph)
-                                selected: modelData.key === "tools" ? fullView.inTools : fullView.activeViewMode === modelData.key
-                                count: modelData.key === "updates" && fullView.showFlakeSection ? fullView.flakeUpdates.length : -1
+                                selected: modelData.key === "tools" ? fullView.inTools : fullView.activeViewMode === modelData.key || (modelData.key === "timeline" && fullView.activeViewMode === "diff")
+                                count: modelData.key === "updates" && fullView.showFlakeSection && fullView.flakeUpdates.length ? fullView.flakeUpdates.length : -1
                                 accent: fullView.accentColor
                                 scaleFactor: fullView.fs
                                 showIcon: fullView.width >= 440
@@ -762,9 +721,10 @@ Pane {
             // A machine that does not answer keeps its last answer on screen, greyed.
             opacity: fullView.currentHost !== "" && fullView.hostStaleSince > 0 ? .55 : 1
             Layout.leftMargin: fullView.contentMargin
-            Layout.rightMargin: fullView.contentMargin
-            Layout.topMargin: 17
-            Layout.bottomMargin: 16
+            // Scroll bars live in the page margin (ScrollView.gutter).
+            Layout.rightMargin: fullView.contentMargin - 12
+            Layout.topMargin: 14
+            Layout.bottomMargin: 12
             Layout.fillWidth: true
             Layout.fillHeight: true
             TimelineTab {
@@ -782,6 +742,7 @@ Pane {
                 diffViewMode: fullView.diffViewMode
                 uiActive: fullView.uiActive && visible
                 anchors.fill: parent
+                anchors.rightMargin: 12
                 activeViewMode: fullView.activeViewMode
                 accentColor: fullView.accentColor
                 timelineColor: fullView.timelineColor
@@ -810,6 +771,7 @@ Pane {
                 onDiffModeToggle: n => fullView.diffModeToggle(n)
                 onCopyToClipboard: t => fullView.copyToClipboard(t)
                 onCompareWithRequested: (a, b) => fullView.openCompareInDiffTab(a, b)
+                onCompareOpened: fullView.viewModeChanged("diff")
                 onRefreshRequested: () => fullView.refreshRequested()
                 onConfigureRequested: () => fullView.configureRequested()
                 doctorResult: fullView.doctorResult
@@ -819,291 +781,336 @@ Pane {
                 onToolsRequested: fullView.viewModeChanged("tools")
             }
 
-            UpdatesTab {
-                enableGlow: fullView.enableGlow
-                objectName: "updatesView"
-                storePathCache: fullView.storePathCache
-                whyCache: fullView.whyCache
-                onStorePathRequested: pkg => fullView.storePathRequested(pkg)
-                onWhyRequested: (pkg, all) => fullView.whyRequested(pkg, all)
-                updatingInputs: fullView.updatingInputs
+            UI.LazyPage {
                 anchors.fill: parent
-                isBusy: fullView.isBusy
-                iconCache: fullView.iconCache
-                metaCache: fullView.metaCache
-                showPackageIcons: fullView.showPackageIcons
-                onCopyToClipboard: text => fullView.copyToClipboard(text)
-                onCheckRequested: fullView.checkFlakeRequested()
-                doctorResult: fullView.doctorResult
-                isDiagnosing: fullView.isDiagnosing
-                doctorReport: fullView.doctorReport
-                onDiagnoseRequested: fullView.diagnoseRequested()
-                onConfigureRequested: fullView.configureRequested()
-                onToolsRequested: fullView.viewModeChanged("tools")
-                uiActive: fullView.uiActive && visible
-                activeViewMode: fullView.activeViewMode
-                accentColor: fullView.accentColor
-                textColor: fullView.textColor
-                fs: fullView.fs
-                isCheckingFlake: fullView.isCheckingFlake
-                flakeUpdates: fullView.flakeUpdates
-                lastFlakeCheckTime: fullView.lastFlakeCheckTime
-                dryRunCache: fullView.dryRunCache
-                cveStatus: fullView.cveStatus
-                cveDeltaCache: fullView.cveDeltaCache
-                isScanningCve: fullView.isScanningCve
-                onCveDeltaRequested: inputName => fullView.cveDeltaRequested(inputName)
-                releaseNotesCache: fullView.releaseNotesCache
-                isDryRunning: fullView.isDryRunning
-                previewWarnMiB: fullView.previewWarnMiB
-                skippedInputs: fullView.skippedInputs
-                pendingInputs: fullView.pendingInputs
-                upToDateInputs: fullView.upToDateInputs
-                failedInputs: fullView.failedInputs
-                inputList: fullView.inputList
-                iconStyle: fullView.iconStyle
+                wanted: fullView.activeViewMode === "updates"
+                sourceComponent: UpdatesTab {
+                    enableGlow: fullView.enableGlow
+                    objectName: "updatesView"
+                    storePathCache: fullView.storePathCache
+                    whyCache: fullView.whyCache
+                    onStorePathRequested: pkg => fullView.storePathRequested(pkg)
+                    onWhyRequested: (pkg, all) => fullView.whyRequested(pkg, all)
+                    updatingInputs: fullView.updatingInputs
+                    isBusy: fullView.isBusy
+                    iconCache: fullView.iconCache
+                    metaCache: fullView.metaCache
+                    showPackageIcons: fullView.showPackageIcons
+                    onCopyToClipboard: text => fullView.copyToClipboard(text)
+                    onCheckRequested: fullView.checkFlakeRequested()
+                    doctorResult: fullView.doctorResult
+                    isDiagnosing: fullView.isDiagnosing
+                    doctorReport: fullView.doctorReport
+                    onDiagnoseRequested: fullView.diagnoseRequested()
+                    onConfigureRequested: fullView.configureRequested()
+                    onToolsRequested: fullView.viewModeChanged("tools")
+                    uiActive: fullView.uiActive && visible
+                    activeViewMode: fullView.activeViewMode
+                    accentColor: fullView.accentColor
+                    textColor: fullView.textColor
+                    fs: fullView.fs
+                    isCheckingFlake: fullView.isCheckingFlake
+                    flakeUpdates: fullView.flakeUpdates
+                    lastFlakeCheckTime: fullView.lastFlakeCheckTime
+                    dryRunCache: fullView.dryRunCache
+                    cveStatus: fullView.cveStatus
+                    cveDeltaCache: fullView.cveDeltaCache
+                    isScanningCve: fullView.isScanningCve
+                    onCveDeltaRequested: inputName => fullView.cveDeltaRequested(inputName)
+                    releaseNotesCache: fullView.releaseNotesCache
+                    isDryRunning: fullView.isDryRunning
+                    previewWarnMiB: fullView.previewWarnMiB
+                    skippedInputs: fullView.skippedInputs
+                    pendingInputs: fullView.pendingInputs
+                    upToDateInputs: fullView.upToDateInputs
+                    failedInputs: fullView.failedInputs
+                    inputList: fullView.inputList
+                    iconStyle: fullView.iconStyle
 
-                onDryRunRequested: (inputName, overrideRef) => fullView.dryRunRequested(inputName, overrideRef)
-                onReleaseNotesRequested: (inputName, force) => fullView.releaseNotesRequested(inputName, force)
-                onUpdateInputRequested: inputName => fullView.updateInputRequested(inputName)
-                onUpdateInputsRequested: inputNames => fullView.updateInputsRequested(inputNames)
-                onIgnoreInputRequested: inputName => fullView.ignoreInputRequested(inputName)
-                onResumeInputRequested: inputName => fullView.resumeInputRequested(inputName)
-                onIgnoreInputsRequested: inputNames => fullView.ignoreInputsRequested(inputNames)
-                onResumeInputsRequested: inputNames => fullView.resumeInputsRequested(inputNames)
-                onInputListSaved: text => fullView.inputListSaved(text)
+                    onDryRunRequested: (inputName, overrideRef) => fullView.dryRunRequested(inputName, overrideRef)
+                    onReleaseNotesRequested: (inputName, force) => fullView.releaseNotesRequested(inputName, force)
+                    onUpdateInputRequested: inputName => fullView.updateInputRequested(inputName)
+                    onUpdateInputsRequested: inputNames => fullView.updateInputsRequested(inputNames)
+                    onIgnoreInputRequested: inputName => fullView.ignoreInputRequested(inputName)
+                    onResumeInputRequested: inputName => fullView.resumeInputRequested(inputName)
+                    onIgnoreInputsRequested: inputNames => fullView.ignoreInputsRequested(inputNames)
+                    onResumeInputsRequested: inputNames => fullView.resumeInputsRequested(inputNames)
+                    onInputListSaved: text => fullView.inputListSaved(text)
+                }
             }
 
-            DiffTab {
+            UI.LazyPage {
                 id: diffTab
-                enableGlow: fullView.enableGlow
-                storePathCache: fullView.storePathCache
-                whyCache: fullView.whyCache
-                onStorePathRequested: pkg => fullView.storePathRequested(pkg)
-                onWhyRequested: (pkg, all) => fullView.whyRequested(pkg, all)
-                activeViewMode: fullView.activeViewMode
-                accentColor: fullView.accentColor
-                textColor: fullView.textColor
-                fs: fullView.fs
-                generations: fullView.generations
-                detailsCache: fullView.detailsCache
-                pairDiffCache: fullView.pairDiffCache
-                isLoadingPairDiff: fullView.isLoadingPairDiff
-                diffViewMode: fullView.diffViewMode
-                iconCache: fullView.iconCache
-                metaCache: fullView.metaCache
-                showPackageIcons: fullView.showPackageIcons
+                anchors.fill: parent
+                wanted: fullView.activeViewMode === "diff"
+                sourceComponent: DiffTab {
+                    enableGlow: fullView.enableGlow
+                    storePathCache: fullView.storePathCache
+                    whyCache: fullView.whyCache
+                    onStorePathRequested: pkg => fullView.storePathRequested(pkg)
+                    onWhyRequested: (pkg, all) => fullView.whyRequested(pkg, all)
+                    activeViewMode: fullView.activeViewMode
+                    accentColor: fullView.accentColor
+                    textColor: fullView.textColor
+                    fs: fullView.fs
+                    generations: fullView.generations
+                    detailsCache: fullView.detailsCache
+                    pairDiffCache: fullView.pairDiffCache
+                    isLoadingPairDiff: fullView.isLoadingPairDiff
+                    diffViewMode: fullView.diffViewMode
+                    iconCache: fullView.iconCache
+                    metaCache: fullView.metaCache
+                    showPackageIcons: fullView.showPackageIcons
 
-                onCompareRequested: (a, b) => fullView.compareRequested(a, b)
-                onCopyToClipboard: t => fullView.copyToClipboard(t)
-                onDiffViewModePicked: mode => fullView.diffViewMode = mode
+                    onBackRequested: fullView.viewModeChanged("timeline")
+                    onCompareRequested: (a, b) => fullView.compareRequested(a, b)
+                    onCopyToClipboard: t => fullView.copyToClipboard(t)
+                    onDiffViewModePicked: mode => fullView.diffViewMode = mode
+                }
             }
 
-            ImpermanenceTab {
+            UI.LazyPage {
                 anchors.fill: parent
-                activeViewMode: fullView.activeViewMode
-                accentColor: fullView.accentColor
-                textColor: fullView.textColor
-                fs: fullView.fs
-                impermanence: fullView.impermanence
-                listing: fullView.impermanenceListing
-                scan: fullView.impermanenceScan
-                cleanup: fullView.impermanenceCleanup
-                isListing: fullView.isListingImpermanence
-                isScanning: fullView.isScanningImpermanence
-                isAnalyzing: fullView.isAnalyzingImpermanence
-                removalStates: fullView.impermanenceRemovalStates
-                isRemoving: fullView.isRemovingImpermanence
-                sizes: fullView.impermanenceSizes
-                isMeasuring: fullView.isMeasuringImpermanence
-                staleDays: fullView.impermanenceStaleDays
+                anchors.rightMargin: 12
+                wanted: fullView.activeViewMode === "impermanence"
+                sourceComponent: ImpermanenceTab {
+                    activeViewMode: fullView.activeViewMode
+                    accentColor: fullView.accentColor
+                    textColor: fullView.textColor
+                    fs: fullView.fs
+                    impermanence: fullView.impermanence
+                    listing: fullView.impermanenceListing
+                    scan: fullView.impermanenceScan
+                    cleanup: fullView.impermanenceCleanup
+                    isListing: fullView.isListingImpermanence
+                    isScanning: fullView.isScanningImpermanence
+                    isAnalyzing: fullView.isAnalyzingImpermanence
+                    removalStates: fullView.impermanenceRemovalStates
+                    isRemoving: fullView.isRemovingImpermanence
+                    sizes: fullView.impermanenceSizes
+                    isMeasuring: fullView.isMeasuringImpermanence
+                    staleDays: fullView.impermanenceStaleDays
 
-                onListRequested: (path, force) => fullView.impermanenceListRequested(path, force)
-                onListCancelRequested: fullView.impermanenceListCancelRequested()
-                onSizesRequested: force => fullView.impermanenceSizesRequested(force)
-                onScanRequested: force => fullView.impermanenceScanRequested(force)
-                onAnalyzeRequested: force => fullView.impermanenceAnalyzeRequested(force)
-                onRemoveRequested: (path, name) => fullView.impermanenceRemoveRequested(path, name)
-                onRemoveManyRequested: items => fullView.impermanenceRemoveManyRequested(items)
-                onOpenRequested: path => fullView.impermanenceOpenRequested(path)
-                onClamScanRequested: fullView.clamScanRequested()
-                onCopyToClipboard: t => fullView.copyToClipboard(t)
+                    onListRequested: (path, force) => fullView.impermanenceListRequested(path, force)
+                    onListCancelRequested: fullView.impermanenceListCancelRequested()
+                    onSizesRequested: force => fullView.impermanenceSizesRequested(force)
+                    onScanRequested: force => fullView.impermanenceScanRequested(force)
+                    onAnalyzeRequested: force => fullView.impermanenceAnalyzeRequested(force)
+                    onRemoveRequested: (path, name) => fullView.impermanenceRemoveRequested(path, name)
+                    onRemoveManyRequested: items => fullView.impermanenceRemoveManyRequested(items)
+                    onOpenRequested: path => fullView.impermanenceOpenRequested(path)
+                    onClamScanRequested: fullView.clamScanRequested()
+                    onCopyToClipboard: t => fullView.copyToClipboard(t)
+                }
             }
 
-            UI.ScrollView {
-                id: toolsScroll
-                objectName: "toolsView"
+            UI.LazyPage {
                 anchors.fill: parent
-                clip: true
-                contentWidth: availableWidth
-                visible: fullView.activeViewMode === "tools"
-                ColumnLayout {
-                    width: toolsScroll.availableWidth
-                    spacing: 0
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.bottomMargin: 17
-                        implicitHeight: storageColumn.implicitHeight + 26
-                        radius: 9
-                        color: "#03ffffff"
-                        border.color: "#0effffff"
-                        ColumnLayout {
-                            id: storageColumn
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: 13
-                            spacing: 0
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Text {
+                wanted: fullView.activeViewMode === "tools"
+                sourceComponent: UI.ScrollView {
+                    id: toolsScroll
+                    objectName: "toolsView"
+                    gutter: 12
+                    clip: true
+                    contentWidth: availableWidth
+                    ColumnLayout {
+                        width: toolsScroll.availableWidth
+                        spacing: 0
+                        GridLayout {
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 16
+                            columns: fullView.width >= 440 * fullView.fs ? 3 : 2
+                            uniformCellHeights: true
+                            columnSpacing: 8
+                            rowSpacing: 8
+                            uniformCellWidths: true
+                            Repeater {
+                                model: fullView.tools.filter(t => t.key !== "storeusage")
+                                AbstractButton {
+                                    id: toolButton
+                                    required property var modelData
+                                    objectName: "tool-" + modelData.key
+                                    Layout.fillHeight: true
                                     Layout.fillWidth: true
-                                    text: fullView.showMeasured ? qsTr("Nix store · logical size") : qsTr("Nix store · free space")
-                                    color: fullView.textColor
-                                    font.pixelSize: 10 * fullView.fs
+                                    implicitHeight: toolContent.implicitHeight + 22
+                                    leftPadding: 12
+                                    rightPadding: 10
+                                    topPadding: 11
+                                    bottomPadding: 11
+                                    hoverEnabled: true
+                                    Accessible.name: modelData.label
+                                    onClicked: fullView.viewModeChanged(modelData.key)
+                                    background: Rectangle {
+                                        radius: 9
+                                        color: toolButton.down ? UI.Theme.wash(fullView.accentColor, .12) : toolButton.hovered ? UI.Theme.wash(fullView.accentColor, .07) : UI.Theme.card
+                                        border.color: toolButton.hovered || toolButton.activeFocus ? UI.Theme.wash(fullView.accentColor, .4) : UI.Theme.line
+                                    }
+                                    contentItem: ColumnLayout {
+                                        id: toolContent
+                                        spacing: 4
+                                        UI.Icon {
+                                            Layout.bottomMargin: 6
+                                            source: fullView.svg(toolButton.modelData.glyph)
+                                            implicitWidth: 21
+                                            implicitHeight: 21
+                                            isMask: true
+                                            color: fullView.accentColor
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: toolButton.modelData.label
+                                            color: fullView.textColor
+                                            font.pixelSize: 12 * fullView.fs
+                                            font.weight: Font.Medium
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            text: toolButton.modelData.hint
+                                            color: UI.Theme.muted
+                                            font.pixelSize: 10 * fullView.fs
+                                            wrapMode: Text.WordWrap
+                                            verticalAlignment: Text.AlignTop
+                                            lineHeight: 1.2
+                                        }
+                                    }
                                 }
-                                Text {
-                                    visible: fullView.showMeasured
-                                    text: fullView.storeLabel
-                                    color: "#93a5bd"
-                                    font.pixelSize: 9 * fullView.fs
-                                }
-                                UI.ActionButton {
-                                    objectName: "refreshStoreUsage"
-                                    text: fullView.isProbingDiskUsage ? qsTr("Measuring…") : fullView.showMeasured ? qsTr("Refresh") : qsTr("Measure")
-                                    glyph: fullView.svg("ic_refresh")
-                                    flatStyle: true
-                                    implicitHeight: 23 * fullView.fs
-                                    font.pixelSize: 9 * fullView.fs
-                                    tip: fullView.diskUsageError || (fullView.showMeasured ? qsTr("Recalculate logical size, estimated reclaimable space and free space") : qsTr("Measure the store once: logical size and estimated reclaimable space"))
-                                    enabled: !fullView.isProbingDiskUsage
-                                    onClicked: fullView.diskUsageRefreshRequested()
-                                }
-                            }
-                            Rectangle {
-                                visible: fullView.showMeasured
-                                Layout.fillWidth: true
-                                Layout.topMargin: 13
-                                Layout.bottomMargin: 10
-                                implicitHeight: 5
-                                radius: 3
-                                clip: true
-                                color: "#0affffff"
-                                Rectangle {
-                                    anchors.fill: parent
-                                    color: "#779ecc"
-                                    visible: fullView.diskStoreBytes > 0
-                                }
-                                Rectangle {
-                                    anchors.right: parent.right
-                                    height: parent.height
-                                    width: fullView.diskStoreBytes > 0 ? parent.width * Math.max(0, Math.min(1, fullView.diskReclaimableBytes / fullView.diskStoreBytes)) : 0
-                                    color: UI.Theme.changed
-                                }
-                                ToolTip.text: fullView.storeMeasurementHint
-                                ToolTip.visible: storageHover.hovered
-                                HoverHandler {
-                                    id: storageHover
-                                }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.topMargin: fullView.showMeasured ? 0 : 10
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: qsTr("%1 free").arg(UI.Theme.formatBytes(fullView.diskFreeBytes) || "—")
-                                    color: "#8fa0b7"
-                                    font.pixelSize: 9 * fullView.fs
-                                }
-                                Text {
-                                    visible: fullView.showMeasured
-                                    text: qsTr("≈ %1 reclaimable").arg(fullView.reclaimableLabel)
-                                    color: UI.Theme.changed
-                                    font.pixelSize: 9 * fullView.fs
-                                }
-                            }
-                            OptimiseSection {
-                                objectName: "optimiseSection"
-                                Layout.fillWidth: true
-                                Layout.topMargin: 8
-                                wanted: fullView.uiActive && fullView.activeViewMode === "tools"
-                                autoEstimate: fullView.measureStore
-                                status: fullView.optimiseStatus
-                                estimate: fullView.optimiseEstimate
-                                lastRun: fullView.lastOptimise
-                                probing: fullView.isProbingOptimise
-                                estimating: fullView.isEstimatingOptimise
-                                busy: fullView.isBusy
-                                fs: fullView.fs
-                                textColor: fullView.textColor
-                                accentColor: fullView.accentColor
-                                onStatusRequested: fullView.optimiseStatusRequested()
-                                onEstimateRequested: force => fullView.optimiseEstimateRequested(force)
-                                onOptimiseRequested: fullView.cleanupVariantPicked("optimise")
-                                onCopyRequested: text => fullView.copyToClipboard(text)
-                            }
-                            UI.ActionButton {
-                                Layout.topMargin: 13
-                                visible: fullView.isNixOS
-                                text: qsTr("Clean up old generations…")
-                                glyph: fullView.svg("ic_delete")
-                                font.pixelSize: 10 * fullView.fs
-                                onClicked: cleanupMenu.open()
                             }
                         }
-                    }
-                    // Narrow windows use two columns to keep tool cards readable.
-                    GridLayout {
-                        Layout.fillWidth: true
-                        columns: fullView.width >= 440 ? 3 : 2
-                        columnSpacing: 10
-                        rowSpacing: 10
-                        uniformCellWidths: true
-                        uniformCellHeights: true
-                        Repeater {
-                            model: fullView.tools
-                            AbstractButton {
-                                id: toolButton
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                implicitHeight: toolContent.implicitHeight + 30
-                                padding: 13
-                                hoverEnabled: true
-                                onClicked: fullView.viewModeChanged(modelData.key)
-                                background: Rectangle {
-                                    radius: 9
-                                    color: toolButton.hovered ? UI.Theme.wash(fullView.accentColor, .05) : "#03ffffff"
-                                    border.color: toolButton.hovered ? UI.Theme.wash(fullView.accentColor, .3) : "#10ffffff"
-                                }
-                                contentItem: ColumnLayout {
-                                    id: toolContent
-                                    spacing: 0
-                                    UI.Icon {
-                                        Layout.bottomMargin: 15
-                                        source: fullView.svg(toolButton.modelData.glyph)
-                                        implicitWidth: 21
-                                        implicitHeight: 21
-                                        isMask: true
-                                        color: fullView.accentColor
-                                    }
+                        Text {
+                            Layout.bottomMargin: 8
+                            text: qsTr("Nix store")
+                            color: UI.Theme.muted
+                            font.pixelSize: 11 * fullView.fs
+                            font.weight: Font.Medium
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 4
+                            implicitHeight: storageColumn.implicitHeight + 26
+                            radius: 9
+                            color: UI.Theme.card
+                            border.color: UI.Theme.line
+                            ColumnLayout {
+                                id: storageColumn
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 13
+                                spacing: 0
+                                RowLayout {
+                                    Layout.fillWidth: true
                                     Text {
                                         Layout.fillWidth: true
-                                        Layout.bottomMargin: 7
-                                        text: toolButton.modelData.label
+                                        text: fullView.showMeasured ? qsTr("Logical size") : qsTr("Free space")
                                         color: fullView.textColor
                                         font.pixelSize: 11 * fullView.fs
-                                        font.weight: Font.Medium
-                                        wrapMode: Text.WordWrap
                                     }
                                     Text {
-                                        Layout.fillWidth: true
-                                        text: toolButton.modelData.hint
-                                        color: "#8fa0b7"
-                                        font.pixelSize: 9 * fullView.fs
-                                        wrapMode: Text.WordWrap
-                                        lineHeight: 1.6
+                                        visible: fullView.showMeasured
+                                        text: fullView.storeLabel
+                                        color: UI.Theme.muted
+                                        font.pixelSize: 10 * fullView.fs
                                     }
+                                    UI.ActionButton {
+                                        objectName: "refreshStoreUsage"
+                                        text: fullView.isProbingDiskUsage ? qsTr("Measuring…") : fullView.showMeasured ? qsTr("Refresh") : qsTr("Measure")
+                                        glyph: fullView.svg("ic_refresh")
+                                        flatStyle: true
+                                        implicitHeight: 23 * fullView.fs
+                                        font.pixelSize: 10 * fullView.fs
+                                        tip: fullView.diskUsageError || (fullView.showMeasured ? qsTr("Recalculate logical size, estimated reclaimable space and free space") : qsTr("Measure the store once: logical size and estimated reclaimable space"))
+                                        enabled: !fullView.isProbingDiskUsage
+                                        onClicked: fullView.diskUsageRefreshRequested()
+                                    }
+                                }
+                                Rectangle {
+                                    visible: fullView.showMeasured
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: 13
+                                    Layout.bottomMargin: 10
+                                    implicitHeight: 5
+                                    radius: 3
+                                    clip: true
+                                    color: "#0affffff"
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        color: "#779ecc"
+                                        visible: fullView.diskStoreBytes > 0
+                                    }
+                                    Rectangle {
+                                        anchors.right: parent.right
+                                        height: parent.height
+                                        width: fullView.diskStoreBytes > 0 ? parent.width * Math.max(0, Math.min(1, fullView.diskReclaimableBytes / fullView.diskStoreBytes)) : 0
+                                        color: UI.Theme.changed
+                                    }
+                                    ToolTip.text: fullView.storeMeasurementHint
+                                    ToolTip.visible: storageHover.hovered
+                                    HoverHandler {
+                                        id: storageHover
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: fullView.showMeasured ? 0 : 10
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: qsTr("%1 free").arg(UI.Theme.formatBytes(fullView.diskFreeBytes) || "—")
+                                        color: UI.Theme.muted
+                                        font.pixelSize: 10 * fullView.fs
+                                    }
+                                    Text {
+                                        visible: fullView.showMeasured
+                                        text: qsTr("≈ %1 reclaimable").arg(fullView.reclaimableLabel)
+                                        color: UI.Theme.changed
+                                        font.pixelSize: 10 * fullView.fs
+                                    }
+                                }
+                                Flow {
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: 12
+                                    Layout.bottomMargin: 6
+                                    spacing: 8
+                                    UI.ActionButton {
+                                        objectName: "cleanUpButton"
+                                        visible: fullView.isNixOS
+                                        text: qsTr("Clean up…")
+                                        glyph: fullView.svg("ic_delete")
+                                        primary: true
+                                        accent: UI.Theme.changed
+                                        tip: qsTr("Collect unused paths or remove old generations")
+                                        font.pixelSize: 11 * fullView.fs
+                                        onClicked: cleanupMenu.open()
+                                    }
+                                    UI.ActionButton {
+                                        objectName: "tool-storeusage"
+                                        text: qsTr("Why is a path kept?")
+                                        glyph: fullView.svg("ic_search")
+                                        tip: qsTr("See what keeps a store path from being collected")
+                                        font.pixelSize: 11 * fullView.fs
+                                        onClicked: fullView.viewModeChanged("storeusage")
+                                    }
+                                }
+                                OptimiseSection {
+                                    objectName: "optimiseSection"
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: 8
+                                    wanted: fullView.uiActive && fullView.activeViewMode === "tools"
+                                    autoEstimate: fullView.measureStore
+                                    status: fullView.optimiseStatus
+                                    estimate: fullView.optimiseEstimate
+                                    lastRun: fullView.lastOptimise
+                                    probing: fullView.isProbingOptimise
+                                    estimating: fullView.isEstimatingOptimise
+                                    busy: fullView.isBusy
+                                    fs: fullView.fs
+                                    textColor: fullView.textColor
+                                    accentColor: fullView.accentColor
+                                    onStatusRequested: fullView.optimiseStatusRequested()
+                                    onEstimateRequested: force => fullView.optimiseEstimateRequested(force)
+                                    onOptimiseRequested: fullView.cleanupVariantPicked("optimise")
+                                    onCopyRequested: text => fullView.copyToClipboard(text)
                                 }
                             }
                         }
@@ -1115,13 +1122,13 @@ Pane {
             id: storageFooter
             objectName: "storageFooter"
             Layout.fillWidth: true
-            implicitHeight: 42 * fullView.fs
-            color: "#0c000000"
+            implicitHeight: 48 * fullView.fs
+            color: "#18000000"
             Rectangle {
                 anchors.top: parent.top
                 width: parent.width
                 height: 1
-                color: "#0dffffff"
+                color: UI.Theme.line
             }
             RowLayout {
                 anchors.fill: parent
@@ -1129,20 +1136,21 @@ Pane {
                 anchors.rightMargin: fullView.contentMargin
                 spacing: 6
                 UI.Icon {
-                    source: fullView.isSpinning ? fullView.svg("ic_info") : "drive-harddisk"
+                    source: fullView.svg(fullView.isSpinning ? "ic_info" : footerStatus.text === footerStatus.storage ? "ic_disk" : fullView.flakeUpdates.length ? "ic_outline_updates" : "ic_check")
                     implicitWidth: 13
                     implicitHeight: 13
                     isMask: true
-                    color: "#76869b"
+                    color: UI.Theme.faint
                 }
                 Text {
+                    id: footerStatus
                     objectName: "footerStatus"
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     readonly property string storage: fullView.storeLabel + qsTr(" logical  ·  ≈ %1 reclaimable").arg(fullView.reclaimableLabel)
-                    text: fullView.isSpinning ? fullView.busyLabel || qsTr("Working…") : storage
-                    color: fullView.isSpinning ? fullView.accentColor : "#8f9db0"
-                    font.pixelSize: 9 * fullView.fs
+                    text: fullView.isSpinning ? fullView.busyLabel || qsTr("Working…") : fullView.idleStatus
+                    color: fullView.isSpinning ? fullView.accentColor : UI.Theme.muted
+                    font.pixelSize: 10 * fullView.fs
                     HoverHandler {
                         id: footerHover
                     }
@@ -1164,7 +1172,7 @@ Pane {
                     text: latest.err ? qsTr("Notice") : qsTr("Done")
                     accent: latest.err ? UI.Theme.changed : UI.Theme.positive
                     tip: latest.msg
-                    font.pixelSize: 9 * fullView.fs
+                    font.pixelSize: 10 * fullView.fs
                     onClicked: feedbackPopup.opened ? feedbackPopup.close() : feedbackPopup.open()
                     Popup {
                         id: feedbackPopup
@@ -1172,13 +1180,13 @@ Pane {
                         parent: fullView
                         width: Math.min(380, fullView.width - 2 * fullView.contentMargin)
                         x: fullView.width - width - fullView.contentMargin
-                        y: fullView.height - height - 48
+                        y: fullView.height - height - storageFooter.height - 6
                         padding: 13
                         modal: false
                         focus: true
                         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
                         background: Rectangle {
-                            color: "#1b2330"
+                            color: UI.Theme.popup
                             border.color: "#29a3b9de"
                             radius: 9
                         }
@@ -1187,7 +1195,7 @@ Pane {
                             Text {
                                 text: qsTr("Status")
                                 color: fullView.textColor
-                                font.pixelSize: 12 * fullView.fs
+                                font.pixelSize: 13 * fullView.fs
                                 font.weight: Font.Medium
                             }
                             Text {
@@ -1196,7 +1204,7 @@ Pane {
                                 textFormat: Text.PlainText
                                 color: "#bac7d9"
                                 wrapMode: Text.WrapAnywhere
-                                font.pixelSize: 11 * fullView.fs
+                                font.pixelSize: 12 * fullView.fs
                                 maximumLineCount: 9
                                 elide: Text.ElideRight
                             }
@@ -1222,37 +1230,41 @@ Pane {
                         }
                     }
                 }
+                // What follows an update, in order: rebuild, then push.
+                UI.ActionButton {
+                    id: commandsButton
+                    objectName: "commandsButton"
+                    visible: fullView.isNixOS && fullView.showCommandButtons
+                    tip: qsTr("Your commands")
+                    Accessible.name: tip
+                    glyph: "utilities-terminal"
+                    flatStyle: true
+                    onClicked: fullView.openCommands()
+                }
                 UI.ActionButton {
                     id: rebuildButton
                     objectName: "rebuildButton"
                     visible: fullView.isNixOS
-                    text: qsTr("Rebuild ›")
-                    glyph: svg("ic_rebuild")
-                    flatStyle: true
-                    font.pixelSize: 9 * fullView.fs
+                    text: qsTr("Rebuild")
+                    tip: qsTr("Build your configuration and switch to it")
+                    glyph: fullView.svg("ic_rebuild")
+                    primary: true
+                    accent: fullView.accentColor
+                    font.pixelSize: 11 * fullView.fs
                     onClicked: fullView.openRebuild()
                 }
                 UI.ActionButton {
                     id: pushButton
                     objectName: "pushPanelButton"
                     visible: fullView.configRepo !== ""
-                    // Icon only where three labels would crowd out the storage figures.
-                    text: fullView.width >= 440 * fullView.fs ? qsTr("Push ›") : ""
-                    tip: qsTr("Commit and push your configuration")
-                    glyph: svg("ic_push")
-                    flatStyle: true
-                    font.pixelSize: 9 * fullView.fs
+                    // Icon and count only where labels would crowd out the status.
+                    text: [fullView.width >= 440 * fullView.fs ? qsTr("Push") : "", fullView.pendingPush > 0 ? String(fullView.pendingPush) : ""].filter(t => t !== "").join(" · ")
+                    tip: fullView.pendingPush > 0 ? qsTr("Commit and push your configuration: %1 waiting").arg(fullView.pendingPush) : qsTr("Commit and push your configuration")
+                    glyph: fullView.svg("ic_push")
+                    primary: fullView.pendingPush > 0
+                    accent: UI.Theme.positive
+                    font.pixelSize: 11 * fullView.fs
                     onClicked: fullView.openPush()
-                }
-                UI.ActionButton {
-                    id: commandsButton
-                    objectName: "commandsButton"
-                    visible: fullView.isNixOS && fullView.showCommandButtons
-                    text: qsTr("Commands ›")
-                    glyph: "utilities-terminal"
-                    flatStyle: true
-                    font.pixelSize: 9 * fullView.fs
-                    onClicked: fullView.openCommands()
                 }
             }
             Item {
@@ -1291,87 +1303,95 @@ Pane {
             }
         }
     }
-    RebuildView {
+    UI.LazyPage {
         id: rebuildView
-        objectName: "rebuildView"
         anchors.fill: parent
-        visible: fullView.rebuildOpen
-        plan: fullView.rebuildPlan
-        hostName: fullView.currentHost
-        progress: fullView.rebuildState
-        running: fullView.rebuildRunning
-        inTerminal: fullView.rebuildInTerminal
-        outputPanel: fullView.rebuildOutput === "panel"
-        isBusy: fullView.isBusy
-        isLoadingPlan: fullView.isLoadingRebuildPlan
-        fraction: fullView.rebuildFraction
-        progressLabel: fullView.rebuildProgressLabel
-        textColor: fullView.textColor
-        accentColor: fullView.accentColor
-        fs: fullView.fs
-        working: fullView.isSpinning && fullView.uiActive
-        enableMotion: fullView.enableMotion
-        iconStyle: fullView.iconStyle
-        onCloseRequested: fullView.closeRebuild()
-        onPlanRequested: fullView.rebuildPlanRequested()
-        onStartRequested: mode => fullView.rebuildStartRequested(mode)
-        onOutputPanelToggled: panel => fullView.rebuildOutputPicked(panel ? "panel" : "terminal")
-        onCopyLogRequested: fullView.rebuildLogCopyRequested()
-        onCopyRequested: text => fullView.copyToClipboard(text)
-        onHistoryRequested: {
-            fullView.closeRebuild();
-            fullView.viewModeChanged("history");
-        }
-        onConfigureRequested: {
-            fullView.closeRebuild();
-            fullView.configureRequested();
+        wanted: fullView.rebuildOpen
+        sourceComponent: RebuildView {
+            objectName: "rebuildView"
+            plan: fullView.rebuildPlan
+            hostName: fullView.currentHost
+            progress: fullView.rebuildState
+            running: fullView.rebuildRunning
+            inTerminal: fullView.rebuildInTerminal
+            outputPanel: fullView.rebuildOutput === "panel"
+            isBusy: fullView.isBusy
+            isLoadingPlan: fullView.isLoadingRebuildPlan
+            fraction: fullView.rebuildFraction
+            progressLabel: fullView.rebuildProgressLabel
+            textColor: fullView.textColor
+            accentColor: fullView.accentColor
+            fs: fullView.fs
+            working: fullView.isSpinning && fullView.uiActive
+            enableMotion: fullView.enableMotion
+            iconStyle: fullView.iconStyle
+            onCloseRequested: fullView.closeRebuild()
+            onPlanRequested: fullView.rebuildPlanRequested()
+            onStartRequested: mode => fullView.rebuildStartRequested(mode)
+            onOutputPanelToggled: panel => fullView.rebuildOutputPicked(panel ? "panel" : "terminal")
+            onCopyLogRequested: fullView.rebuildLogCopyRequested()
+            pendingPush: fullView.pendingPush
+            onPushRequested: fullView.openPush()
+            onCopyRequested: text => fullView.copyToClipboard(text)
+            onHistoryRequested: {
+                fullView.closeRebuild();
+                fullView.viewModeChanged("history");
+            }
+            onConfigureRequested: {
+                fullView.closeRebuild();
+                fullView.configureRequested();
+            }
         }
     }
-    PushView {
+    UI.LazyPage {
         id: pushView
-        objectName: "pushView"
         anchors.fill: parent
-        visible: fullView.pushOpen
-        repo: fullView.configRepo
-        status: fullView.gitStatus
-        isLoading: fullView.isLoadingGitStatus
-        isPushing: fullView.isPushing
-        result: fullView.pushResult
-        isBusy: fullView.isBusy
-        textColor: fullView.textColor
-        accentColor: fullView.accentColor
-        fs: fullView.fs
-        working: fullView.isSpinning && fullView.uiActive
-        enableMotion: fullView.enableMotion
-        iconStyle: fullView.iconStyle
-        onCloseRequested: fullView.closePush()
-        onStatusRequested: fullView.gitStatusRequested()
-        onPushRequested: message => fullView.pushRequested(message)
-        onCopyRequested: t => fullView.copyToClipboard(t)
-    }
-    CommandsView {
-        id: commandsView
-        objectName: "commandsView"
-        anchors.fill: parent
-        visible: fullView.commandsOpen
-        commands: fullView.customCommands
-        textColor: fullView.textColor
-        accentColor: fullView.accentColor
-        fs: fullView.fs
-        isBusy: fullView.isBusy
-        working: fullView.isSpinning && fullView.uiActive
-        enableMotion: fullView.enableMotion
-        iconStyle: fullView.iconStyle
-        onCloseRequested: fullView.closeCommands()
-        onConfigureRequested: {
-            fullView.closeCommands();
-            fullView.configureRequested();
+        wanted: fullView.pushOpen
+        sourceComponent: PushView {
+            objectName: "pushView"
+            repo: fullView.configRepo
+            status: fullView.gitStatus
+            isLoading: fullView.isLoadingGitStatus
+            isPushing: fullView.isPushing
+            result: fullView.pushResult
+            isBusy: fullView.isBusy
+            textColor: fullView.textColor
+            accentColor: fullView.accentColor
+            fs: fullView.fs
+            working: fullView.isSpinning && fullView.uiActive
+            enableMotion: fullView.enableMotion
+            iconStyle: fullView.iconStyle
+            onCloseRequested: fullView.closePush()
+            onStatusRequested: fullView.gitStatusRequested()
+            onPushRequested: message => fullView.pushRequested(message)
+            onCopyRequested: t => fullView.copyToClipboard(t)
         }
-        onRunRequested: (cmd, label) => {
-            if (fullView.isBusy)
-                return;
-            fullView.closeCommands();
-            fullView.runCommand(cmd, label);
+    }
+    UI.LazyPage {
+        id: commandsView
+        anchors.fill: parent
+        wanted: fullView.commandsOpen
+        sourceComponent: CommandsView {
+            objectName: "commandsView"
+            commands: fullView.customCommands
+            textColor: fullView.textColor
+            accentColor: fullView.accentColor
+            fs: fullView.fs
+            isBusy: fullView.isBusy
+            working: fullView.isSpinning && fullView.uiActive
+            enableMotion: fullView.enableMotion
+            iconStyle: fullView.iconStyle
+            onCloseRequested: fullView.closeCommands()
+            onConfigureRequested: {
+                fullView.closeCommands();
+                fullView.configureRequested();
+            }
+            onRunRequested: (cmd, label) => {
+                if (fullView.isBusy)
+                    return;
+                fullView.closeCommands();
+                fullView.runCommand(cmd, label);
+            }
         }
     }
     Item {
@@ -1382,40 +1402,19 @@ Pane {
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
-            RowLayout {
+            PageHeader {
                 Layout.fillWidth: true
-                Layout.leftMargin: fullView.contentMargin
-                Layout.rightMargin: fullView.contentMargin
-                Layout.topMargin: 20
-                Layout.bottomMargin: 18
-                spacing: 9
-                UI.ActionButton {
-                    objectName: "toolsOverlayBack"
-                    glyph: "go-previous"
-                    flatStyle: true
-                    tip: qsTr("Back to Tools")
-                    onClicked: fullView.viewModeChanged("tools")
-                }
-                UI.Flake {
-                    implicitWidth: 24
-                    implicitHeight: 24
-                    working: fullView.isSpinning && fullView.uiActive
-                    motion: fullView.enableMotion
-                    style: fullView.iconStyle
-                    accent: fullView.accentColor
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: fullView.activeTool ? fullView.activeTool.label : ""
-                    color: fullView.textColor
-                    font.pixelSize: 14 * fullView.fs
-                    font.weight: Font.Medium
-                }
-            }
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 1
-                color: UI.Theme.line
+                backName: "toolsOverlayBack"
+                backTip: qsTr("Back to Tools")
+                title: fullView.activeTool ? fullView.activeTool.label : ""
+                margin: fullView.contentMargin
+                working: fullView.isSpinning && fullView.uiActive
+                enableMotion: fullView.enableMotion
+                iconStyle: fullView.iconStyle
+                textColor: fullView.textColor
+                accentColor: fullView.accentColor
+                fs: fullView.fs
+                onBackRequested: fullView.viewModeChanged("tools")
             }
             Item {
                 Layout.fillWidth: true
@@ -1424,105 +1423,126 @@ Pane {
                 Layout.rightMargin: fullView.contentMargin
                 Layout.topMargin: 17
                 Layout.bottomMargin: 20
-                DevEnvTab {
+                UI.LazyPage {
                     anchors.fill: parent
-                    activeViewMode: fullView.activeViewMode
-                    accentColor: fullView.accentColor
-                    textColor: fullView.textColor
-                    fs: fullView.fs
-                    devEnvResult: fullView.devEnvResult
-                    devEnvProjects: fullView.devEnvProjects
-                    systemFlakePath: fullView.systemFlakePath
-                    isProbingDevEnv: fullView.isProbingDevEnv
-                    shellPackages: fullView.shellPackages
-                    devSpace: fullView.devSpace
-                    isMeasuringSpace: fullView.isMeasuringSpace
+                    wanted: fullView.activeViewMode === "devenv"
+                    sourceComponent: DevEnvTab {
+                        activeViewMode: fullView.activeViewMode
+                        accentColor: fullView.accentColor
+                        textColor: fullView.textColor
+                        fs: fullView.fs
+                        devEnvResult: fullView.devEnvResult
+                        devEnvProjects: fullView.devEnvProjects
+                        systemFlakePath: fullView.systemFlakePath
+                        isProbingDevEnv: fullView.isProbingDevEnv
+                        shellPackages: fullView.shellPackages
+                        devSpace: fullView.devSpace
+                        isMeasuringSpace: fullView.isMeasuringSpace
 
-                    onDevEnvRequested: path => fullView.devEnvRequested(path)
-                    onDiscoverRequested: fullView.devEnvDiscoverRequested()
-                    onActionRequested: (kind, dir) => fullView.devEnvActionRequested(kind, dir)
-                    onShellPackagesRequested: (dir, name) => fullView.shellPackagesRequested(dir, name)
-                    onMeasureSpaceRequested: fullView.measureSpaceRequested()
-                    onClearCacheRequested: dir => fullView.clearCacheRequested(dir)
-                    onCopyToClipboard: t => fullView.copyToClipboard(t)
+                        onDevEnvRequested: path => fullView.devEnvRequested(path)
+                        onDiscoverRequested: fullView.devEnvDiscoverRequested()
+                        onActionRequested: (kind, dir) => fullView.devEnvActionRequested(kind, dir)
+                        onShellPackagesRequested: (dir, name) => fullView.shellPackagesRequested(dir, name)
+                        onMeasureSpaceRequested: fullView.measureSpaceRequested()
+                        onClearCacheRequested: dir => fullView.clearCacheRequested(dir)
+                        onCopyToClipboard: t => fullView.copyToClipboard(t)
+                    }
                 }
-                HealthTab {
+                UI.LazyPage {
                     anchors.fill: parent
-                    activeViewMode: fullView.activeViewMode
-                    accentColor: fullView.accentColor
-                    textColor: fullView.textColor
-                    fs: fullView.fs
-                    healthResult: fullView.healthResult
-                    isProbingHealth: fullView.isProbingHealth
-                    cveStatus: fullView.cveStatus
-                    cveResult: fullView.cveResult
-                    isScanningCve: fullView.isScanningCve
+                    wanted: fullView.activeViewMode === "health"
+                    sourceComponent: HealthTab {
+                        activeViewMode: fullView.activeViewMode
+                        accentColor: fullView.accentColor
+                        textColor: fullView.textColor
+                        fs: fullView.fs
+                        healthResult: fullView.healthResult
+                        isProbingHealth: fullView.isProbingHealth
+                        cveStatus: fullView.cveStatus
+                        cveResult: fullView.cveResult
+                        isScanningCve: fullView.isScanningCve
 
-                    onHealthRequested: force => fullView.healthRequested(force)
-                    onCveRequested: fullView.cveRequested()
-                    onCveScanRequested: force => fullView.cveScanRequested(force)
-                    onCopyToClipboard: t => fullView.copyToClipboard(t)
+                        onHealthRequested: force => fullView.healthRequested(force)
+                        onCveRequested: fullView.cveRequested()
+                        onCveScanRequested: force => fullView.cveScanRequested(force)
+                        onCopyToClipboard: t => fullView.copyToClipboard(t)
+                    }
                 }
-                SecretsTab {
+                UI.LazyPage {
                     anchors.fill: parent
-                    activeViewMode: fullView.activeViewMode
-                    textColor: fullView.textColor
-                    fs: fullView.fs
-                    deployedSecrets: fullView.deployedSecrets
-                    sourceSecrets: fullView.sourceSecrets
+                    wanted: fullView.activeViewMode === "secrets"
+                    sourceComponent: SecretsTab {
+                        activeViewMode: fullView.activeViewMode
+                        textColor: fullView.textColor
+                        fs: fullView.fs
+                        deployedSecrets: fullView.deployedSecrets
+                        sourceSecrets: fullView.sourceSecrets
+                    }
                 }
-                HashTab {
+                UI.LazyPage {
                     anchors.fill: parent
-                    activeViewMode: fullView.activeViewMode
-                    accentColor: fullView.accentColor
-                    textColor: fullView.textColor
-                    fs: fullView.fs
-                    hashResult: fullView.hashResult
-                    isProbingHash: fullView.isProbingHash
+                    wanted: fullView.activeViewMode === "hash"
+                    sourceComponent: HashTab {
+                        activeViewMode: fullView.activeViewMode
+                        accentColor: fullView.accentColor
+                        textColor: fullView.textColor
+                        fs: fullView.fs
+                        hashResult: fullView.hashResult
+                        isProbingHash: fullView.isProbingHash
 
-                    onHashRequested: (mode, input) => fullView.hashRequested(mode, input)
-                    onCopyToClipboard: t => fullView.copyToClipboard(t)
+                        onHashRequested: (mode, input) => fullView.hashRequested(mode, input)
+                        onCopyToClipboard: t => fullView.copyToClipboard(t)
+                    }
                 }
-                HistoryTab {
+                UI.LazyPage {
                     anchors.fill: parent
-                    activeViewMode: fullView.activeViewMode
-                    accentColor: fullView.accentColor
-                    textColor: fullView.textColor
-                    fs: fullView.fs
-                    actionHistory: fullView.actionHistory
-                    isLoadingHistory: fullView.isLoadingHistory
+                    wanted: fullView.activeViewMode === "history"
+                    sourceComponent: HistoryTab {
+                        activeViewMode: fullView.activeViewMode
+                        accentColor: fullView.accentColor
+                        textColor: fullView.textColor
+                        fs: fullView.fs
+                        actionHistory: fullView.actionHistory
+                        isLoadingHistory: fullView.isLoadingHistory
 
-                    onClearHistoryRequested: fullView.clearHistoryRequested()
-                    onCopyToClipboard: t => fullView.copyToClipboard(t)
+                        onClearHistoryRequested: fullView.clearHistoryRequested()
+                        onCopyToClipboard: t => fullView.copyToClipboard(t)
+                    }
                 }
-                ProfileTab {
+                UI.LazyPage {
                     anchors.fill: parent
-                    activeViewMode: fullView.activeViewMode
-                    accentColor: fullView.accentColor
-                    textColor: fullView.textColor
-                    fs: fullView.fs
-                    profilePackages: fullView.profilePackages
-                    isLoadingProfile: fullView.isLoadingProfile
-                    isBusy: fullView.isBusy
+                    wanted: fullView.activeViewMode === "profile"
+                    sourceComponent: ProfileTab {
+                        activeViewMode: fullView.activeViewMode
+                        accentColor: fullView.accentColor
+                        textColor: fullView.textColor
+                        fs: fullView.fs
+                        profilePackages: fullView.profilePackages
+                        isLoadingProfile: fullView.isLoadingProfile
+                        isBusy: fullView.isBusy
 
-                    onInstallRequested: reference => fullView.profileInstallRequested(reference)
-                    onUpgradeRequested: name => fullView.profileUpgradeRequested(name)
-                    onRemoveRequested: name => fullView.profileRemoveRequested(name)
-                    onCleanRequested: fullView.profileCleanRequested()
+                        onInstallRequested: reference => fullView.profileInstallRequested(reference)
+                        onUpgradeRequested: name => fullView.profileUpgradeRequested(name)
+                        onRemoveRequested: name => fullView.profileRemoveRequested(name)
+                        onCleanRequested: fullView.profileCleanRequested()
+                    }
                 }
-                StoreUsageTab {
+                UI.LazyPage {
                     anchors.fill: parent
-                    activeViewMode: fullView.activeViewMode
-                    accentColor: fullView.accentColor
-                    textColor: fullView.textColor
-                    fs: fullView.fs
-                    storeUsageResult: fullView.storeUsageResult
-                    isProbingStoreUsage: fullView.isProbingStoreUsage
+                    wanted: fullView.activeViewMode === "storeusage"
+                    sourceComponent: StoreUsageTab {
+                        activeViewMode: fullView.activeViewMode
+                        accentColor: fullView.accentColor
+                        textColor: fullView.textColor
+                        fs: fullView.fs
+                        storeUsageResult: fullView.storeUsageResult
+                        isProbingStoreUsage: fullView.isProbingStoreUsage
 
-                    whyCache: fullView.whyCache
-                    onStoreUsageRequested: path => fullView.storeUsageRequested(path)
-                    onWhyRequested: (pkg, all) => fullView.whyRequested(pkg, all)
-                    onCopyToClipboard: t => fullView.copyToClipboard(t)
+                        whyCache: fullView.whyCache
+                        onStoreUsageRequested: path => fullView.storeUsageRequested(path)
+                        onWhyRequested: (pkg, all) => fullView.whyRequested(pkg, all)
+                        onCopyToClipboard: t => fullView.copyToClipboard(t)
+                    }
                 }
             }
         }

@@ -19,8 +19,8 @@ ColumnLayout {
     Text {
         visible: block.label !== ""
         text: block.label
-        color: "#a3b2c9"
-        font.pixelSize: UI.Theme.fontPx(10, block.fs)
+        color: UI.Theme.muted
+        font.pixelSize: UI.Theme.fontPx(11, block.fs)
     }
     Rectangle {
         Layout.fillWidth: true
@@ -28,7 +28,7 @@ ColumnLayout {
         implicitHeight: block.maximumHeight > 0 ? Math.min(block.maximumHeight, fullHeight) : fullHeight
         radius: 6
         color: "#14000000"
-        border.color: "#0effffff"
+        border.color: UI.Theme.line
         Flickable {
             id: flick
             anchors.fill: parent
@@ -53,7 +53,7 @@ ColumnLayout {
                 color: block.textColor
                 selectionColor: UI.Theme.wash(block.accent, .35)
                 font.family: UI.Theme.fixedWidthFont.family
-                font.pixelSize: UI.Theme.fontPx(9, block.fs)
+                font.pixelSize: UI.Theme.fontPx(10, block.fs)
             }
         }
         UI.ActionButton {

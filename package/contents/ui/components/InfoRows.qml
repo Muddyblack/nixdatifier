@@ -11,8 +11,8 @@ Rectangle {
     property real fs: 1
     implicitHeight: column.implicitHeight + 24
     radius: 9
-    color: "#03ffffff"
-    border.color: "#0effffff"
+    color: UI.Theme.card
+    border.color: UI.Theme.line
     ColumnLayout {
         id: column
         anchors.left: parent.left
@@ -28,15 +28,15 @@ Rectangle {
                 spacing: 12
                 Text {
                     text: modelData.label
-                    color: "#8fa0b7"
-                    font.pixelSize: UI.Theme.fontPx(9, info.fs)
+                    color: UI.Theme.muted
+                    font.pixelSize: UI.Theme.fontPx(10, info.fs)
                 }
                 Text {
                     Layout.fillWidth: true
                     text: modelData.value
                     textFormat: Text.PlainText
                     color: modelData.tone || info.textColor
-                    font.pixelSize: UI.Theme.fontPx(9, info.fs)
+                    font.pixelSize: UI.Theme.fontPx(10, info.fs)
                     horizontalAlignment: Text.AlignRight
                     elide: Text.ElideMiddle
                 }

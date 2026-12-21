@@ -63,6 +63,8 @@ Window {
                 booted: false
             }
         ];
+        core.isNixOS = true;
+        core.activeViewMode = "timeline";
         core.activeGenNum = 661;
         core.bootedGenNum = 660;
         // Reproduce a light desktop theme around the custom dark widget.
@@ -528,7 +530,6 @@ Window {
                 win.capture("push-done");
             if (stage === 49) {
                 app.closePush();
-                core.isNixOS = true;
                 core.activeViewMode = "updates";
             }
             if (stage === 50)

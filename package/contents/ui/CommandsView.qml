@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "shared" as UI
+import "components"
 
 FocusScope {
     id: root
@@ -18,7 +19,7 @@ FocusScope {
     signal configureRequested
     signal runRequested(string command, string label)
     function focusBack() {
-        backButton.forceActiveFocus(Qt.TabFocusReason);
+        pageHeader.focusBack();
     }
     Keys.onEscapePressed: event => {
         root.closeRequested();
@@ -28,50 +29,19 @@ FocusScope {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
-        RowLayout {
+        PageHeader {
+            id: pageHeader
             Layout.fillWidth: true
-            Layout.leftMargin: 20
-            Layout.rightMargin: 20
-            Layout.topMargin: 20
-            Layout.bottomMargin: 18
-            spacing: 9
-            UI.ActionButton {
-                id: backButton
-                objectName: "commandsBack"
-                glyph: "go-previous"
-                flatStyle: true
-                tip: qsTr("Back to widget")
-                onClicked: root.closeRequested()
-            }
-            UI.Flake {
-                implicitWidth: 24
-                implicitHeight: 24
-                working: root.working && root.visible
-                motion: root.enableMotion
-                style: root.iconStyle
-                accent: root.accentColor
-            }
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Your commands")
-                color: root.textColor
-                font.pixelSize: 14 * root.fs
-                font.weight: Font.Medium
-            }
-            UI.ActionButton {
-                objectName: "commandsClose"
-                text: "×"
-                implicitWidth: 29
-                font.pixelSize: 18
-                flatStyle: true
-                tip: qsTr("Close commands")
-                onClicked: root.closeRequested()
-            }
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: UI.Theme.line
+            backName: "commandsBack"
+            title: qsTr("Your commands")
+            margin: root.width < 440 ? 16 : 21
+            working: root.working && root.visible
+            enableMotion: root.enableMotion
+            iconStyle: root.iconStyle
+            textColor: root.textColor
+            accentColor: root.accentColor
+            fs: root.fs
+            onBackRequested: root.closeRequested()
         }
         UI.ScrollView {
             id: scroll
@@ -79,6 +49,8 @@ FocusScope {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: root.width < 440 ? 16 : 21
+            Layout.rightMargin: Layout.margins - 12
+            gutter: 12
             clip: true
             contentWidth: availableWidth
             ColumnLayout {
@@ -89,8 +61,8 @@ FocusScope {
                     Layout.topMargin: 11
                     Layout.bottomMargin: 5
                     text: root.entries.length ? qsTr("Quick access to your pinned terminal commands.") : qsTr("Add your terminal commands in Settings → Commands.")
-                    color: "#9bacc4"
-                    font.pixelSize: 11 * root.fs
+                    color: UI.Theme.muted
+                    font.pixelSize: 12 * root.fs
                     wrapMode: Text.WordWrap
                     lineHeight: 1.5
                 }
@@ -114,11 +86,11 @@ FocusScope {
                             id: commandSize
                             text: commandButton.modelData.cmd
                             font.family: UI.Theme.fixedWidthFont.family
-                            font.pixelSize: 9 * root.fs
+                            font.pixelSize: 10 * root.fs
                         }
                         background: Rectangle {
                             radius: 6
-                            color: commandButton.down ? UI.Theme.wash(root.accentColor, .12) : commandButton.hovered ? "#09ffffff" : "#04ffffff"
+                            color: commandButton.down ? UI.Theme.wash(root.accentColor, .12) : commandButton.hovered ? "#09ffffff" : UI.Theme.card
                             border.color: commandButton.activeFocus ? root.accentColor : "#1cffffff"
                         }
                         contentItem: ColumnLayout {
@@ -133,14 +105,14 @@ FocusScope {
                                     implicitWidth: 13
                                     implicitHeight: 13
                                     isMask: true
-                                    color: "#9bacc4"
+                                    color: UI.Theme.muted
                                 }
                                 Text {
                                     Layout.fillWidth: true
                                     text: commandButton.label
                                     textFormat: Text.PlainText
                                     color: "#bbcbe1"
-                                    font.pixelSize: 10 * root.fs
+                                    font.pixelSize: 11 * root.fs
                                     wrapMode: Text.Wrap
                                 }
                                 Text {
@@ -149,7 +121,7 @@ FocusScope {
                                     textFormat: Text.PlainText
                                     color: "#bbcbe1"
                                     font.family: UI.Theme.fixedWidthFont.family
-                                    font.pixelSize: 9 * root.fs
+                                    font.pixelSize: 10 * root.fs
                                 }
                             }
                             Text {
@@ -158,9 +130,9 @@ FocusScope {
                                 Layout.leftMargin: 20
                                 text: commandButton.modelData.cmd
                                 textFormat: Text.PlainText
-                                color: "#9bacc4"
+                                color: UI.Theme.muted
                                 font.family: UI.Theme.fixedWidthFont.family
-                                font.pixelSize: 9 * root.fs
+                                font.pixelSize: 10 * root.fs
                                 wrapMode: Text.Wrap
                             }
                         }
@@ -171,8 +143,8 @@ FocusScope {
                     Layout.topMargin: 15
                     implicitHeight: explanation.implicitHeight + 22
                     radius: 7
-                    color: "#03ffffff"
-                    border.color: "#0dffffff"
+                    color: UI.Theme.card
+                    border.color: UI.Theme.line
                     RowLayout {
                         id: explanation
                         anchors.left: parent.left
@@ -185,13 +157,13 @@ FocusScope {
                             implicitWidth: 13
                             implicitHeight: 13
                             isMask: true
-                            color: "#8c9db5"
+                            color: UI.Theme.faint
                         }
                         Text {
                             Layout.fillWidth: true
                             text: root.isBusy ? qsTr("A command is already running. You can return to the widget to follow its progress.") : qsTr("Commands run in your terminal, from your flake directory.")
-                            color: "#8c9db5"
-                            font.pixelSize: 9 * root.fs
+                            color: UI.Theme.faint
+                            font.pixelSize: 10 * root.fs
                             wrapMode: Text.WordWrap
                             lineHeight: 1.5
                         }
@@ -203,7 +175,7 @@ FocusScope {
                     text: qsTr("Configure commands…")
                     glyph: "configure"
                     flatStyle: true
-                    font.pixelSize: 10 * root.fs
+                    font.pixelSize: 11 * root.fs
                     onClicked: root.configureRequested()
                 }
             }

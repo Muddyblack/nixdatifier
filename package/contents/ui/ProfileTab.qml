@@ -42,6 +42,8 @@ Item {
     UI.ScrollView {
         id: scroll
         anchors.fill: parent
+        anchors.rightMargin: -12
+        gutter: 12
         clip: true
         contentWidth: availableWidth
         ColumnLayout {
@@ -62,7 +64,7 @@ Item {
                     tip: qsTr("Upgrade every package in your profile")
                     flatStyle: true
                     implicitHeight: 27
-                    font.pixelSize: UI.Theme.fontPx(10, profileTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, profileTab.fs)
                     enabled: !profileTab.isBusy
                     visible: profileTab.profilePackages.length > 0
                     onClicked: profileTab.upgradeRequested("")
@@ -74,7 +76,7 @@ Item {
                     tip: qsTr("Delete the earlier versions of your profile")
                     flatStyle: true
                     implicitHeight: 27
-                    font.pixelSize: UI.Theme.fontPx(10, profileTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, profileTab.fs)
                     enabled: !profileTab.isBusy
                     onClicked: profileTab.cleanRequested()
                 }
@@ -101,7 +103,7 @@ Item {
                     glyph: Qt.resolvedUrl("assets/ic_activate.svg")
                     tip: qsTr("Install into your profile")
                     implicitHeight: 33
-                    font.pixelSize: UI.Theme.fontPx(10, profileTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, profileTab.fs)
                     enabled: !profileTab.isBusy && referenceField.text.trim() !== ""
                     onClicked: profileTab.install()
                 }
@@ -127,7 +129,7 @@ Item {
                         tip: qsTr("Upgrade %1").arg(row.modelData.name)
                         flatStyle: true
                         implicitHeight: 27
-                        font.pixelSize: UI.Theme.fontPx(10, profileTab.fs)
+                        font.pixelSize: UI.Theme.fontPx(11, profileTab.fs)
                         enabled: !profileTab.isBusy
                         onClicked: profileTab.upgradeRequested(row.modelData.name)
                     }
@@ -138,7 +140,7 @@ Item {
                         tip: qsTr("Remove %1 from your profile").arg(row.modelData.name)
                         flatStyle: true
                         implicitHeight: 27
-                        font.pixelSize: UI.Theme.fontPx(10, profileTab.fs)
+                        font.pixelSize: UI.Theme.fontPx(11, profileTab.fs)
                         enabled: !profileTab.isBusy
                         onClicked: {
                             if (profileTab.confirmingRemove === row.modelData.name) {
@@ -156,8 +158,8 @@ Item {
                 Layout.topMargin: 25
                 visible: !profileTab.isLoadingProfile && profileTab.profilePackages.length === 0
                 text: qsTr("Install something with a flake reference like nixpkgs#hello or github:user/repo. Packages from your system configuration are not listed here, only the ones in your own profile.")
-                color: "#91a4bd"
-                font.pixelSize: UI.Theme.fontPx(11, profileTab.fs)
+                color: UI.Theme.muted
+                font.pixelSize: UI.Theme.fontPx(12, profileTab.fs)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 lineHeight: 1.5

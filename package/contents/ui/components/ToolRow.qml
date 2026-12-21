@@ -7,7 +7,7 @@ import "../shared" as UI
 Rectangle {
     id: row
     property string glyph: "ic_info"
-    property color iconColor: "#93a5be"
+    property color iconColor: UI.Theme.muted
     property string title: ""
     property string detail: ""
     property bool monoDetail: true
@@ -18,8 +18,8 @@ Rectangle {
     property alias details: detailsColumn.data
     implicitHeight: contents.implicitHeight + 20
     radius: 9
-    color: "#03ffffff"
-    border.color: "#0effffff"
+    color: UI.Theme.card
+    border.color: UI.Theme.line
     ColumnLayout {
         id: contents
         anchors.left: parent.left
@@ -34,8 +34,8 @@ Rectangle {
                 implicitWidth: 31
                 implicitHeight: 31
                 radius: 8
-                color: "#04ffffff"
-                border.color: "#0effffff"
+                color: UI.Theme.card
+                border.color: UI.Theme.line
                 UI.Icon {
                     anchors.centerIn: parent
                     width: 15
@@ -53,7 +53,7 @@ Rectangle {
                     text: row.title
                     textFormat: Text.PlainText
                     color: row.textColor
-                    font.pixelSize: UI.Theme.fontPx(11, row.fs)
+                    font.pixelSize: UI.Theme.fontPx(12, row.fs)
                     font.weight: Font.Medium
                     elide: Text.ElideRight
                 }
@@ -62,11 +62,11 @@ Rectangle {
                     visible: row.detail !== ""
                     text: row.detail
                     textFormat: Text.PlainText
-                    color: "#8293ab"
+                    color: UI.Theme.faint
                     // qmllint disable missing-property
                     font.family: row.monoDetail ? UI.Theme.fixedWidthFont.family : Qt.application.font.family
                     // qmllint enable missing-property
-                    font.pixelSize: UI.Theme.fontPx(9, row.fs)
+                    font.pixelSize: UI.Theme.fontPx(10, row.fs)
                     elide: Text.ElideMiddle
                 }
             }

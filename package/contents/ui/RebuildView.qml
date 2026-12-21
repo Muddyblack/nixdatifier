@@ -68,10 +68,13 @@ FocusScope {
     signal planRequested
     signal copyLogRequested
     signal historyRequested
+    // Set when there is something to commit or push once the build went well.
+    property int pendingPush: 0
+    signal pushRequested
     signal configureRequested
 
     function focusBack() {
-        backButton.forceActiveFocus(Qt.TabFocusReason);
+        pageHeader.focusBack();
     }
     function formatTime(epoch) {
         return epoch ? Qt.formatDateTime(new Date(epoch * 1000), "d MMM, hh:mm") : "";
@@ -86,50 +89,19 @@ FocusScope {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
-        RowLayout {
+        PageHeader {
+            id: pageHeader
             Layout.fillWidth: true
-            Layout.leftMargin: 20
-            Layout.rightMargin: 20
-            Layout.topMargin: 20
-            Layout.bottomMargin: 18
-            spacing: 9
-            UI.ActionButton {
-                id: backButton
-                objectName: "rebuildBack"
-                glyph: "go-previous"
-                flatStyle: true
-                tip: qsTr("Back to widget")
-                onClicked: view.closeRequested()
-            }
-            UI.Flake {
-                implicitWidth: 24
-                implicitHeight: 24
-                working: view.working && view.visible
-                motion: view.enableMotion
-                style: view.iconStyle
-                accent: view.accentColor
-            }
-            Text {
-                Layout.fillWidth: true
-                text: view.hostName !== "" ? qsTr("Rebuild %1").arg(view.hostName) : qsTr("Rebuild")
-                color: view.textColor
-                font.pixelSize: 14 * view.fs
-                font.weight: Font.Medium
-            }
-            UI.ActionButton {
-                objectName: "rebuildClose"
-                text: "×"
-                implicitWidth: 29
-                font.pixelSize: 18
-                flatStyle: true
-                tip: qsTr("Close rebuild")
-                onClicked: view.closeRequested()
-            }
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: UI.Theme.line
+            backName: "rebuildBack"
+            title: view.hostName !== "" ? qsTr("Rebuild %1").arg(view.hostName) : qsTr("Rebuild")
+            margin: view.width < 440 ? 16 : 21
+            working: view.working && view.visible
+            enableMotion: view.enableMotion
+            iconStyle: view.iconStyle
+            textColor: view.textColor
+            accentColor: view.accentColor
+            fs: view.fs
+            onBackRequested: view.closeRequested()
         }
         UI.ScrollView {
             id: scroll
@@ -137,6 +109,8 @@ FocusScope {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: view.width < 440 ? 16 : 21
+            Layout.rightMargin: Layout.margins - 12
+            gutter: 12
             clip: true
             contentWidth: availableWidth
             ColumnLayout {
@@ -147,8 +121,8 @@ FocusScope {
                     Layout.topMargin: 6
                     Layout.bottomMargin: 16
                     text: view.hostName !== "" ? (view.custom ? qsTr("Runs your command labelled “rebuild” for %1, with {host} replaced by its name.").arg(view.hostName) : qsTr("Build the configuration of %1 here and activate it on %1 over ssh.").arg(view.hostName)) : view.custom ? qsTr("Runs your command labelled “rebuild” exactly as saved, from your flake directory.") : qsTr("Build your configuration and make it the running system.")
-                    color: "#9bacc4"
-                    font.pixelSize: UI.Theme.fontPx(11, view.fs)
+                    color: UI.Theme.muted
+                    font.pixelSize: UI.Theme.fontPx(12, view.fs)
                     wrapMode: Text.Wrap
                     lineHeight: 1.5
                 }
@@ -170,7 +144,7 @@ FocusScope {
                             primary: view.mode === modelData.id
                             flatStyle: view.mode !== modelData.id
                             implicitHeight: 25 * view.fs
-                            font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
                             onClicked: view.mode = modelData.id
                         }
                     }
@@ -180,8 +154,8 @@ FocusScope {
                     Layout.fillWidth: true
                     Layout.bottomMargin: 16
                     text: view.currentMode.hint
-                    color: "#8e9eb3"
-                    font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                    color: UI.Theme.faint
+                    font.pixelSize: UI.Theme.fontPx(10, view.fs)
                     wrapMode: Text.Wrap
                 }
 
@@ -193,14 +167,14 @@ FocusScope {
                     Text {
                         Layout.fillWidth: true
                         text: qsTr("What runs")
-                        color: "#a3b2c9"
-                        font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                        color: UI.Theme.muted
+                        font.pixelSize: UI.Theme.fontPx(11, view.fs)
                     }
                     Tag {
                         objectName: "rebuildSource"
                         visible: view.sourceLabel !== ""
                         text: view.sourceLabel
-                        tone: view.custom ? view.accentColor : "#9ba8bc"
+                        tone: view.custom ? view.accentColor : UI.Theme.muted
                         fs: view.fs
                     }
                 }
@@ -218,8 +192,8 @@ FocusScope {
                     visible: view.isLoadingPlan && !view.plan
                     Layout.fillWidth: true
                     text: qsTr("Looking up what a rebuild would run…")
-                    color: "#8e9eb3"
-                    font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                    color: UI.Theme.faint
+                    font.pixelSize: UI.Theme.fontPx(10, view.fs)
                 }
                 Notice {
                     visible: !!(view.plan && view.plan.error)
@@ -235,8 +209,8 @@ FocusScope {
                     Layout.topMargin: 8
                     visible: !!view.plan && !view.plan.error
                     text: view.custom ? qsTr("Every mode runs it unchanged; it gets the mode in $NIXDATIFIER_REBUILD_MODE.") : qsTr("Label one of your commands “rebuild” (Settings → Commands) to run your own script instead.")
-                    color: "#7f90a8"
-                    font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                    color: UI.Theme.faint
+                    font.pixelSize: UI.Theme.fontPx(10, view.fs)
                     wrapMode: Text.Wrap
                     lineHeight: 1.4
                 }
@@ -246,8 +220,8 @@ FocusScope {
                     Layout.topMargin: 18
                     Layout.bottomMargin: 7
                     text: qsTr("Show output")
-                    color: "#a3b2c9"
-                    font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                    color: UI.Theme.muted
+                    font.pixelSize: UI.Theme.fontPx(11, view.fs)
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -260,7 +234,7 @@ FocusScope {
                         primary: !view.outputPanel
                         flatStyle: view.outputPanel
                         implicitHeight: 25 * view.fs
-                        font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                        font.pixelSize: UI.Theme.fontPx(10, view.fs)
                         onClicked: view.outputPanelToggled(false)
                     }
                     UI.ActionButton {
@@ -271,7 +245,7 @@ FocusScope {
                         primary: view.outputPanel
                         flatStyle: !view.outputPanel
                         implicitHeight: 25 * view.fs
-                        font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                        font.pixelSize: UI.Theme.fontPx(10, view.fs)
                         onClicked: view.outputPanelToggled(true)
                     }
                 }
@@ -279,8 +253,8 @@ FocusScope {
                     Layout.fillWidth: true
                     Layout.topMargin: 7
                     text: view.outputPanel ? qsTr("Nothing can answer a prompt here: root access goes through the polkit dialog when pkexec is on (Settings → Behavior), and a script that asks for input fails instead of waiting.") : qsTr("Opens your terminal; the window follows the progress and the result.")
-                    color: "#7f90a8"
-                    font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                    color: UI.Theme.faint
+                    font.pixelSize: UI.Theme.fontPx(10, view.fs)
                     wrapMode: Text.Wrap
                     lineHeight: 1.4
                 }
@@ -293,7 +267,7 @@ FocusScope {
                     primary: true
                     accent: view.accentColor
                     enabled: !view.isBusy && !view.running && !!view.plan && !view.plan.error
-                    font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, view.fs)
                     onClicked: view.startRequested(view.custom ? "switch" : view.mode)
                 }
 
@@ -305,8 +279,8 @@ FocusScope {
                     Layout.topMargin: 20
                     implicitHeight: progressColumn.implicitHeight + 26
                     radius: 8
-                    color: "#05ffffff"
-                    border.color: view.failed ? UI.Theme.wash(UI.Theme.changed, .3) : "#14ffffff"
+                    color: UI.Theme.card
+                    border.color: view.failed ? UI.Theme.wash(UI.Theme.changed, .3) : UI.Theme.line
                     ColumnLayout {
                         id: progressColumn
                         anchors.left: parent.left
@@ -322,7 +296,7 @@ FocusScope {
                                 Layout.fillWidth: true
                                 text: view.running ? view.progressLabel : !view.progress ? "" : view.progress.interrupted ? qsTr("The last rebuild stopped without a result") : view.progress.exitCode === 0 ? qsTr("Last rebuild finished") : qsTr("Last rebuild failed (status %1)").arg(view.progress.exitCode)
                                 color: view.failed ? UI.Theme.changed : view.running ? view.accentColor : UI.Theme.positive
-                                font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                                font.pixelSize: UI.Theme.fontPx(11, view.fs)
                                 font.weight: Font.Medium
                                 wrapMode: Text.Wrap
                             }
@@ -337,7 +311,7 @@ FocusScope {
                             Layout.fillWidth: true
                             implicitHeight: 4
                             radius: 2
-                            color: "#12ffffff"
+                            color: UI.Theme.line
                             clip: true
                             Rectangle {
                                 id: bar
@@ -379,8 +353,8 @@ FocusScope {
                                     bits.push(qsTr("took %1 s").arg(Math.max(0, p.finishedAt - p.startedAt)));
                                 return bits.join(" · ");
                             }
-                            color: "#8e9eb3"
-                            font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                            color: UI.Theme.faint
+                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
                             elide: Text.ElideRight
                         }
                         Text {
@@ -388,9 +362,9 @@ FocusScope {
                             visible: !!view.progress && view.progress.command !== ""
                             text: view.progress ? view.progress.command : ""
                             textFormat: Text.PlainText
-                            color: "#7f90a8"
+                            color: UI.Theme.faint
                             font.family: UI.Theme.fixedWidthFont.family
-                            font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
                             elide: Text.ElideMiddle
                         }
                         Notice {
@@ -409,7 +383,7 @@ FocusScope {
                             implicitHeight: Math.min(260 * view.fs, logEdit.implicitHeight + 16)
                             radius: 6
                             color: "#1a000000"
-                            border.color: "#0effffff"
+                            border.color: UI.Theme.line
                             Flickable {
                                 id: logFlick
                                 anchors.fill: parent
@@ -437,7 +411,7 @@ FocusScope {
                                     color: "#bac7d9"
                                     selectionColor: UI.Theme.wash(view.accentColor, .35)
                                     font.family: UI.Theme.fixedWidthFont.family
-                                    font.pixelSize: UI.Theme.fontPx(8.5, view.fs)
+                                    font.pixelSize: UI.Theme.fontPx(10, view.fs)
                                 }
                             }
                         }
@@ -445,18 +419,29 @@ FocusScope {
                             Layout.fillWidth: true
                             visible: !!view.progress && view.progress.lineCount > (view.progress.tail || []).length
                             text: qsTr("Showing the last %1 of %2 lines.").arg(view.progress ? (view.progress.tail || []).length : 0).arg(view.progress ? view.progress.lineCount : 0)
-                            color: "#7f90a8"
-                            font.pixelSize: UI.Theme.fontPx(8.5, view.fs)
+                            color: UI.Theme.faint
+                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
                         }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
                             UI.ActionButton {
+                                objectName: "rebuildThenPush"
+                                visible: view.finished && !view.failed && view.pendingPush > 0
+                                glyph: Qt.resolvedUrl("assets/ic_push.svg")
+                                text: qsTr("Commit and push…")
+                                tip: qsTr("Next step: save this configuration to its repository")
+                                primary: true
+                                accent: UI.Theme.positive
+                                font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                                onClicked: view.pushRequested()
+                            }
+                            UI.ActionButton {
                                 objectName: "rebuildCopyLog"
                                 visible: view.logText !== ""
                                 glyph: Qt.resolvedUrl("assets/ic_copy.svg")
                                 text: qsTr("Copy log")
-                                font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                                font.pixelSize: UI.Theme.fontPx(10, view.fs)
                                 onClicked: view.copyLogRequested()
                             }
                             UI.ActionButton {
@@ -465,7 +450,7 @@ FocusScope {
                                 glyph: Qt.resolvedUrl("assets/ic_history.svg")
                                 text: qsTr("Rebuild history")
                                 flatStyle: true
-                                font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                                font.pixelSize: UI.Theme.fontPx(10, view.fs)
                                 onClicked: view.historyRequested()
                             }
                         }
@@ -477,7 +462,7 @@ FocusScope {
                     text: qsTr("Configure commands…")
                     glyph: "configure"
                     flatStyle: true
-                    font.pixelSize: 10 * view.fs
+                    font.pixelSize: 11 * view.fs
                     onClicked: view.configureRequested()
                 }
             }

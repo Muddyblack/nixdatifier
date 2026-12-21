@@ -148,15 +148,28 @@ config_var() { # config_var KEY: the environment variable a key stands for
         preview_warn) echo NIXDATIFIER_PREVIEW_WARN ;; cve_nix_run) echo NIXDATIFIER_CVE_NIX_RUN ;;
         cve_whitelist) echo NIXDATIFIER_CVE_WHITELIST ;; hosts) echo NIXDATIFIER_HOSTS ;; esac
 }
-config_file_get() { [[ -f $CONFIG_FILE ]] && sed -n "s/^$1=//p" "$CONFIG_FILE" | tail -1; return 0; }
+# Builtins only: every command reads the settings, so a process per key adds up.
+config_file_get() {
+    local line value=''
+    [[ -f $CONFIG_FILE ]] || return 0
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ $line != "$1="* ]] || value=${line#*=}
+    done <"$CONFIG_FILE"
+    [[ -z $value ]] || printf '%s\n' "$value"
+}
 COMMANDS_FROM_ENV=${NIXDATIFIER_COMMANDS:+1}
 NIXDATIFIER_HOSTS_ENV=${NIXDATIFIER_HOSTS:+1}
 if [[ -f $CONFIG_FILE ]]; then
+    declare -A _saved=()
+    while IFS= read -r _v || [[ -n $_v ]]; do
+        [[ $_v != ?*=* ]] || _saved[${_v%%=*}]=${_v#*=}
+    done <"$CONFIG_FILE"
     for _k in $CONFIG_KEYS; do
-        _v=$(config_file_get "$_k"); _e=$(config_var "$_k")
-        [[ -z $_v || -n ${!_e:-} ]] || export "$_e=$_v"
+        [[ -n ${_saved[$_k]:-} ]] || continue
+        _e=$(config_var "$_k")
+        [[ -n ${!_e:-} ]] || export "$_e=${_saved[$_k]}"
     done
-    unset _k _v _e
+    unset _k _v _e _saved
 fi
 
 fmt=text yes=0 dry=0 refresh=0 quiet=0 priv=${NIXDATIFIER_PRIV:-sudo} flake=${NIXDATIFIER_FLAKE:-} label='' check=0 all=0 limit=0
@@ -1630,7 +1643,7 @@ interval_to_secs() { # 30m, 6h, 1d -> seconds within the window's 60..86400
     echo "$s"
 }
 gui_sync() { # gui_sync pull|push JSON: JSON holds the window's current values
-    local mode=$1 json=$2 pair g f v have out='{}'
+    local mode=$1 json=$2 pair g f v have out=()
     [[ $mode == pull || $mode == push ]] && jq -e 'type == "object"' <<<"$json" >/dev/null 2>&1 || usage_error 'usage: nixdatifier config sync pull|push JSON'
     # The first sync adopts what the window already had (nothing is lost for
     # people who used it before); afterwards the file is the one place that wins.
@@ -1662,17 +1675,17 @@ gui_sync() { # gui_sync pull|push JSON: JSON holds the window's current values
         g=${pair%%:*} f=${pair#*:}
         v=$(config_file_get "$f")
         case $g in
-            checkInterval) [[ $v =~ ^[1-9][0-9]*[mhd]$ ]] || continue; v=$(interval_to_secs "$v"); out=$(jq -c --arg g "$g" --argjson v "$v" '.[$g] = $v' <<<"$out") ;;
-            showNotifications) [[ $v == on || $v == off ]] || continue; out=$(jq -c --arg g "$g" --argjson v "$([[ $v == on ]] && echo true || echo false)" '.[$g] = $v' <<<"$out") ;;
+            checkInterval) [[ $v =~ ^[1-9][0-9]*[mhd]$ ]] || continue; out+=(json "$g" "$(interval_to_secs "$v")") ;;
+            showNotifications) [[ $v == on || $v == off ]] || continue; [[ $v == on ]] && v=true || v=false; out+=(json "$g" "$v") ;;
             # Always answer these, so clearing the file's value restores the default in the window.
-            githubUseGh | deepInputCheck | cveNixRun) out=$(jq -c --arg g "$g" --argjson v "$([[ $v == on ]] && echo true || echo false)" '.[$g] = $v' <<<"$out") ;;
-            checkTarballs | measureStore) out=$(jq -c --arg g "$g" --argjson v "$([[ $v == off ]] && echo false || echo true)" '.[$g] = $v' <<<"$out") ;;
-            previewWarnMiB) [[ $v =~ ^[0-9]+$ ]] || v=2048; out=$(jq -c --arg g "$g" --argjson v "$((10#$v))" '.[$g] = $v' <<<"$out") ;;
-            customCommands) [[ -n $v ]] || continue; out=$(jq -c --arg g "$g" --arg v "$v" '.[$g] = $v' <<<"$out") ;;
-            *) out=$(jq -c --arg g "$g" --arg v "$v" '.[$g] = $v' <<<"$out") ;;
+            githubUseGh | deepInputCheck | cveNixRun) [[ $v == on ]] && v=true || v=false; out+=(json "$g" "$v") ;;
+            checkTarballs | measureStore) [[ $v == off ]] && v=false || v=true; out+=(json "$g" "$v") ;;
+            previewWarnMiB) [[ $v =~ ^[0-9]+$ ]] || v=2048; out+=(json "$g" "$((10#$v))") ;;
+            customCommands) [[ -n $v ]] || continue; out+=(text "$g" "$v") ;;
+            *) out+=(text "$g" "$v") ;;
         esac
     done
-    echo "$out"
+    jq -nc '$ARGS.positional as $a | reduce range(0; $a | length; 3) as $i ({}; .[$a[$i + 1]] = ($a[$i + 2] | if $a[$i] == "json" then fromjson else . end))' --args -- "${out[@]}"
 }
 cmd_config() {
     local sub=${args[0]:-list} key=${args[1]:-} k v e src

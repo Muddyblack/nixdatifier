@@ -68,7 +68,7 @@ FocusScope {
     signal copyRequested(string text)
 
     function focusBack() {
-        backButton.forceActiveFocus(Qt.TabFocusReason);
+        pageHeader.focusBack();
     }
     // A porcelain "XY path" row as words: what happened, to which file, where.
     function describe(file) {
@@ -98,51 +98,19 @@ FocusScope {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
-        RowLayout {
+        PageHeader {
+            id: pageHeader
             Layout.fillWidth: true
-            Layout.leftMargin: 20
-            Layout.rightMargin: 20
-            Layout.topMargin: 20
-            Layout.bottomMargin: 18
-            spacing: 9
-            UI.ActionButton {
-                id: backButton
-                objectName: "pushBack"
-                glyph: "go-previous"
-                flatStyle: true
-                tip: qsTr("Back to widget")
-                onClicked: view.closeRequested()
-            }
-            UI.Flake {
-                implicitWidth: 24
-                implicitHeight: 24
-                working: view.working && view.visible
-                motion: view.enableMotion
-                style: view.iconStyle
-                accent: view.accentColor
-            }
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Push configuration")
-                color: view.textColor
-                font.pixelSize: 14 * view.fs
-                font.weight: Font.Medium
-                elide: Text.ElideRight
-            }
-            UI.ActionButton {
-                objectName: "pushClose"
-                text: "×"
-                implicitWidth: 29
-                font.pixelSize: 18
-                flatStyle: true
-                tip: qsTr("Close push")
-                onClicked: view.closeRequested()
-            }
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: UI.Theme.line
+            backName: "pushBack"
+            title: qsTr("Push configuration")
+            margin: view.width < 440 ? 16 : 21
+            working: view.working && view.visible
+            enableMotion: view.enableMotion
+            iconStyle: view.iconStyle
+            textColor: view.textColor
+            accentColor: view.accentColor
+            fs: view.fs
+            onBackRequested: view.closeRequested()
         }
         UI.ScrollView {
             id: scroll
@@ -150,6 +118,8 @@ FocusScope {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: view.width < 440 ? 16 : 21
+            Layout.rightMargin: Layout.margins - 12
+            gutter: 12
             clip: true
             contentWidth: availableWidth
             ColumnLayout {
@@ -212,7 +182,7 @@ FocusScope {
                                 Layout.fillWidth: true
                                 text: qsTr("Not pushed")
                                 color: UI.Theme.negative
-                                font.pixelSize: UI.Theme.fontPx(11, view.fs)
+                                font.pixelSize: UI.Theme.fontPx(12, view.fs)
                                 font.weight: Font.Medium
                             }
                         }
@@ -222,7 +192,7 @@ FocusScope {
                             text: view.result && view.result.why ? view.result.why : qsTr("Git refused. Its output below says why.")
                             textFormat: Text.PlainText
                             color: "#d3dcea"
-                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                            font.pixelSize: UI.Theme.fontPx(11, view.fs)
                             wrapMode: Text.Wrap
                             lineHeight: 1.4
                         }
@@ -245,7 +215,7 @@ FocusScope {
                             glyph: Qt.resolvedUrl(view.showOutput ? "assets/ic_chevron_up.svg" : "assets/ic_chevron_down.svg")
                             flatStyle: true
                             implicitHeight: 25 * view.fs
-                            font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
                             onClicked: view.showOutput = !view.showOutput
                         }
                         CodeBlock {
@@ -300,8 +270,8 @@ FocusScope {
                             Layout.fillWidth: true
                             text: view.explanation
                             textFormat: Text.PlainText
-                            color: "#9bacc4"
-                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                            color: UI.Theme.muted
+                            font.pixelSize: UI.Theme.fontPx(11, view.fs)
                             wrapMode: Text.Wrap
                             lineHeight: 1.4
                         }
@@ -322,8 +292,8 @@ FocusScope {
                     Layout.fillWidth: true
                     implicitHeight: fileList.implicitHeight + 12
                     radius: 9
-                    color: "#03ffffff"
-                    border.color: "#0effffff"
+                    color: UI.Theme.card
+                    border.color: UI.Theme.line
                     ColumnLayout {
                         id: fileList
                         objectName: "pushFiles"
@@ -354,21 +324,21 @@ FocusScope {
                                     text: fileRow.info.name || fileRow.info.folder
                                     textFormat: Text.PlainText
                                     color: "#d3dcea"
-                                    font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                                    font.pixelSize: UI.Theme.fontPx(11, view.fs)
                                     elide: Text.ElideMiddle
                                 }
                                 Text {
                                     Layout.fillWidth: true
                                     text: fileRow.info.name ? fileRow.info.folder : ""
                                     textFormat: Text.PlainText
-                                    color: "#7f90a8"
-                                    font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                                    color: UI.Theme.faint
+                                    font.pixelSize: UI.Theme.fontPx(10, view.fs)
                                     elide: Text.ElideMiddle
                                 }
                                 Text {
                                     text: fileRow.info.label
                                     color: fileRow.info.tone
-                                    font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                                    font.pixelSize: UI.Theme.fontPx(10, view.fs)
                                 }
                             }
                         }
@@ -379,7 +349,7 @@ FocusScope {
                             text: view.showAll ? qsTr("Show fewer") : qsTr("Show all %1").arg(view.files.length)
                             flatStyle: true
                             implicitHeight: 25 * view.fs
-                            font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
                             onClicked: view.showAll = !view.showAll
                         }
                     }
@@ -393,8 +363,8 @@ FocusScope {
                     Text {
                         visible: messageField.visible
                         text: qsTr("Describe the change")
-                        color: "#a3b2c9"
-                        font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                        color: UI.Theme.muted
+                        font.pixelSize: UI.Theme.fontPx(11, view.fs)
                     }
                     FieldInput {
                         id: messageField
@@ -421,15 +391,15 @@ FocusScope {
                             glyph: Qt.resolvedUrl("assets/ic_push.svg")
                             text: view.isPushing ? qsTr("Pushing…") : view.files.length ? qsTr("Commit and push") : qsTr("Push")
                             tip: view.files.length ? qsTr("Runs git add -A, git commit and git push") : qsTr("Runs git push")
-                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                            font.pixelSize: UI.Theme.fontPx(11, view.fs)
                             enabled: view.canPush && !view.isBusy
                             onClicked: view.pushRequested(messageField.text)
                         }
                         Text {
                             Layout.fillWidth: true
                             text: view.isBusy && !view.isPushing ? qsTr("Waiting for the running action to finish.") : qsTr("Never force-pushes.")
-                            color: "#7f90a8"
-                            font.pixelSize: UI.Theme.fontPx(9, view.fs)
+                            color: UI.Theme.faint
+                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
                             wrapMode: Text.Wrap
                         }
                     }

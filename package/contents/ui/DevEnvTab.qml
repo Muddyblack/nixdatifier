@@ -95,6 +95,8 @@ Item {
     UI.ScrollView {
         id: scroll
         anchors.fill: parent
+        anchors.rightMargin: -12
+        gutter: 12
         clip: true
         contentWidth: availableWidth
         ColumnLayout {
@@ -105,16 +107,16 @@ Item {
                 Layout.fillWidth: true
                 Layout.bottomMargin: 14
                 text: qsTr("See how a project's development environment is set up: direnv, Nix flakes, shell.nix and devenv. Works for any folder, on any distribution.")
-                color: "#9bacc4"
-                font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
+                color: UI.Theme.muted
+                font.pixelSize: UI.Theme.fontPx(12, devEnvTab.fs)
                 wrapMode: Text.Wrap
                 lineHeight: 1.5
             }
             Text {
                 Layout.bottomMargin: 7
                 text: qsTr("Project folder")
-                color: "#a3b2c9"
-                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                color: UI.Theme.muted
+                font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -137,7 +139,7 @@ Item {
                     glyph: Qt.resolvedUrl("assets/ic_search.svg")
                     primary: true
                     accent: devEnvTab.accentColor
-                    font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                     enabled: pathField.text.trim() !== "" && !devEnvTab.isProbingDevEnv
                     onClicked: devEnvTab.inspect()
                 }
@@ -176,14 +178,14 @@ Item {
                         implicitWidth: chipText.implicitWidth + 22
                         implicitHeight: chipText.implicitHeight + 14
                         radius: 8
-                        color: current ? UI.Theme.wash(devEnvTab.accentColor, .16) : chipArea.containsMouse ? "#0affffff" : "#05ffffff"
-                        border.color: current ? devEnvTab.accentColor : "#10ffffff"
+                        color: current ? UI.Theme.wash(devEnvTab.accentColor, .16) : chipArea.containsMouse ? "#0affffff" : UI.Theme.card
+                        border.color: current ? devEnvTab.accentColor : UI.Theme.line
                         Text {
                             id: chipText
                             anchors.centerIn: parent
                             text: chip.modelData.name
                             color: devEnvTab.textColor
-                            font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                            font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                         }
                         MouseArea {
                             id: chipArea
@@ -227,7 +229,7 @@ Item {
                 visible: devEnvTab.found && devEnvTab.result.description !== ""
                 text: devEnvTab.found ? devEnvTab.result.description : ""
                 color: UI.Theme.muted
-                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                 wrapMode: Text.Wrap
             }
             InfoRows {
@@ -293,7 +295,7 @@ Item {
                     text: qsTr("Allow (direnv allow)")
                     primary: true
                     accent: devEnvTab.accentColor
-                    font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                     onClicked: devEnvTab.actionRequested("allow", devEnvTab.result.dir)
                 }
                 UI.ActionButton {
@@ -302,7 +304,7 @@ Item {
                     text: qsTr("Open shell")
                     glyph: Qt.resolvedUrl("assets/ic_terminal.svg")
                     tip: qsTr("Open a terminal inside this project's environment")
-                    font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                     onClicked: devEnvTab.actionRequested("shell", devEnvTab.result.dir)
                 }
                 UI.ActionButton {
@@ -311,7 +313,7 @@ Item {
                     text: qsTr("Update inputs")
                     glyph: Qt.resolvedUrl("assets/ic_refresh.svg")
                     tip: qsTr("Run `nix flake update` in a terminal")
-                    font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                     onClicked: devEnvTab.actionRequested("update", devEnvTab.result.dir)
                 }
             }
@@ -346,7 +348,7 @@ Item {
                             anchors.centerIn: parent
                             text: shellChip.modelData
                             color: devEnvTab.accentColor
-                            font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                            font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                         }
                         MouseArea {
                             id: shellArea
@@ -371,7 +373,7 @@ Item {
                 visible: devEnvTab.openShell !== ""
                 text: !devEnvTab.openPackages || devEnvTab.openPackages.state === "loading" ? qsTr("Evaluating the shell…") : devEnvTab.openPackages.state === "error" ? qsTr("Could not list the packages offline.") : devEnvTab.openPackages.names.length === 0 ? qsTr("This shell adds no packages.") : ""
                 color: UI.Theme.muted
-                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                 wrapMode: Text.Wrap
             }
             Flow {
@@ -395,7 +397,7 @@ Item {
                 visible: !!devEnvTab.openPackages && devEnvTab.openPackages.names.length > 60
                 text: devEnvTab.openPackages ? qsTr("and %1 more").arg(devEnvTab.openPackages.names.length - 60) : ""
                 color: UI.Theme.muted
-                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
             }
             Text {
                 Layout.fillWidth: true
@@ -403,7 +405,7 @@ Item {
                 visible: devEnvTab.hasFlake && devEnvTab.result.shellsState === "loading"
                 text: qsTr("Evaluating the flake…")
                 color: UI.Theme.muted
-                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
             }
             Text {
                 Layout.fillWidth: true
@@ -411,7 +413,7 @@ Item {
                 visible: devEnvTab.hasFlake && devEnvTab.result.shellsState === "unavailable"
                 text: qsTr("Dev shells could not be listed offline. Evaluate the flake once with `nix flake show`, or check that flake.nix is tracked by git.")
                 color: UI.Theme.muted
-                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                 wrapMode: Text.Wrap
             }
 
@@ -430,8 +432,8 @@ Item {
                 visible: devEnvTab.found && devEnvTab.result.inputs.length > 0
                 implicitHeight: inputList.implicitHeight + 12
                 radius: 9
-                color: "#03ffffff"
-                border.color: "#0effffff"
+                color: UI.Theme.card
+                border.color: UI.Theme.line
                 ColumnLayout {
                     id: inputList
                     anchors.left: parent.left
@@ -458,7 +460,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: inputRow.modelData.name
                                     color: devEnvTab.textColor
-                                    font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
+                                    font.pixelSize: UI.Theme.fontPx(12, devEnvTab.fs)
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -466,7 +468,7 @@ Item {
                                     text: inputRow.modelData.follows !== "" ? qsTr("follows %1").arg(inputRow.modelData.follows) : [inputRow.modelData.source, inputRow.modelData.ref].filter(x => x).join(" · ")
                                     color: UI.Theme.muted
                                     font.family: UI.Theme.fixedWidthFont.family
-                                    font.pixelSize: UI.Theme.fontPx(9, devEnvTab.fs)
+                                    font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
                                     elide: Text.ElideMiddle
                                 }
                             }
@@ -475,13 +477,13 @@ Item {
                                 text: inputRow.modelData.rev
                                 color: UI.Theme.muted
                                 font.family: UI.Theme.fixedWidthFont.family
-                                font.pixelSize: UI.Theme.fontPx(9, devEnvTab.fs)
+                                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
                             }
                             Text {
                                 visible: inputRow.modelData.modified > 0
                                 text: devEnvTab.ago(inputRow.modelData.modified)
                                 color: devEnvTab.staleTone(inputRow.modelData.modified)
-                                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                                font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                             }
                         }
                     }
@@ -501,7 +503,7 @@ Item {
                     flatStyle: true
                     implicitHeight: 23
                     enabled: !devEnvTab.isMeasuringSpace
-                    font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                     onClicked: devEnvTab.measureSpaceRequested()
                 }
             }
@@ -511,7 +513,7 @@ Item {
                 visible: devEnvTab.devSpace.length === 0
                 text: devEnvTab.isMeasuringSpace ? qsTr("Measuring your direnv projects…") : qsTr("Each project's .direnv cache keeps its packages alive, which is often why garbage collection frees less than expected. Measuring reads each project's closure size at low priority.")
                 color: UI.Theme.muted
-                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
+                font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
                 wrapMode: Text.Wrap
                 lineHeight: 1.4
             }
@@ -521,8 +523,8 @@ Item {
                 visible: devEnvTab.devSpace.length > 0
                 implicitHeight: spaceList.implicitHeight + 12
                 radius: 9
-                color: "#03ffffff"
-                border.color: "#0effffff"
+                color: UI.Theme.card
+                border.color: UI.Theme.line
                 ColumnLayout {
                     id: spaceList
                     anchors.left: parent.left
@@ -548,7 +550,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: spaceRow.modelData.name
                                     color: devEnvTab.textColor
-                                    font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
+                                    font.pixelSize: UI.Theme.fontPx(12, devEnvTab.fs)
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -556,14 +558,14 @@ Item {
                                     text: spaceRow.modelData.dir
                                     color: UI.Theme.muted
                                     font.family: UI.Theme.fixedWidthFont.family
-                                    font.pixelSize: UI.Theme.fontPx(9, devEnvTab.fs)
+                                    font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
                                     elide: Text.ElideMiddle
                                 }
                             }
                             Text {
                                 text: UI.Theme.formatBytes(spaceRow.modelData.bytes) || "—"
                                 color: devEnvTab.textColor
-                                font.pixelSize: UI.Theme.fontPx(11, devEnvTab.fs)
+                                font.pixelSize: UI.Theme.fontPx(12, devEnvTab.fs)
                             }
                             UI.ActionButton {
                                 objectName: "devEnvClear"
@@ -574,7 +576,7 @@ Item {
                                 accent: UI.Theme.negative
                                 implicitHeight: 23
                                 tip: qsTr("Delete this project's .direnv cache. direnv rebuilds it the next time you enter the folder.")
-                                font.pixelSize: UI.Theme.fontPx(9, devEnvTab.fs)
+                                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
                                 onClicked: {
                                     if (confirming) {
                                         devEnvTab.confirmClear = "";
@@ -594,7 +596,7 @@ Item {
                 visible: devEnvTab.devSpace.length > 0
                 text: qsTr("Sizes are closure sizes; packages shared between projects count in each. Space is only reclaimed by the next garbage collection.")
                 color: UI.Theme.muted
-                font.pixelSize: UI.Theme.fontPx(9, devEnvTab.fs)
+                font.pixelSize: UI.Theme.fontPx(10, devEnvTab.fs)
                 wrapMode: Text.Wrap
             }
 

@@ -10,7 +10,7 @@ Button {
     property bool flatStyle: false
     property color foreground: primary ? accent : Theme.textOn(palette.window, palette.text)
     property string tip: text
-    font.pixelSize: 10
+    font.pixelSize: 11
     implicitHeight: 29
     implicitWidth: text === "" ? implicitHeight : contentItem.implicitWidth + 20
     padding: 6
@@ -21,8 +21,8 @@ Button {
     ToolTip.delay: 450
     background: Rectangle {
         radius: 6
-        color: control.down ? Theme.wash(control.accent, .16) : control.hovered ? "#0cffffff" : control.flatStyle ? "transparent" : control.primary ? Theme.wash(control.accent, .09) : "#04ffffff"
-        border.color: control.activeFocus ? control.accent : control.flatStyle ? "transparent" : control.primary ? Theme.wash(control.accent, .24) : "#14ffffff"
+        color: control.down ? Theme.wash(control.accent, .16) : control.hovered ? "#0cffffff" : control.flatStyle ? "transparent" : control.primary ? Theme.wash(control.accent, .09) : Theme.card
+        border.color: control.activeFocus ? control.accent : control.flatStyle ? "transparent" : control.primary ? Theme.wash(control.accent, .24) : Theme.line
         opacity: control.enabled ? 1 : .45
     }
     contentItem: RowLayout {

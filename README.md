@@ -77,7 +77,7 @@
 ## Highlights
 
 - **Generations** — timeline with booted and next-boot markers, package changes, activate, set-boot, delete.
-- **Compare** — diff any two generations; see the `.nix` changes behind each one.
+- **Compare** (in Generations) — diff any two generations; see the `.nix` changes behind each one.
 - **Flake updates** — check inputs upstream, preview the package changes, update one input.
 - **Tools** — secrets inspector, hash calculator, rebuild history, store usage, and cleanup.
 - **Dev environments** — direnv state, `devShells`, and stale inputs for any project folder.

@@ -107,6 +107,8 @@ Item {
     UI.ScrollView {
         id: scroll
         anchors.fill: parent
+        anchors.rightMargin: -12
+        gutter: 12
         clip: true
         contentWidth: availableWidth
         ColumnLayout {
@@ -120,8 +122,8 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: healthTab.cveAvailable ? qsTr("Checks the things that quietly go wrong: pending reboots, /boot space, release support, known vulnerabilities, binary caches and failed units.") : qsTr("Checks the things that quietly go wrong: pending reboots, /boot space, release support, binary caches and failed units.")
-                    color: "#9bacc4"
-                    font.pixelSize: UI.Theme.fontPx(11, healthTab.fs)
+                    color: UI.Theme.muted
+                    font.pixelSize: UI.Theme.fontPx(12, healthTab.fs)
                     wrapMode: Text.Wrap
                     lineHeight: 1.5
                 }
@@ -130,7 +132,7 @@ Item {
                     text: healthTab.isProbingHealth ? qsTr("Checking…") : qsTr("Check again")
                     glyph: Qt.resolvedUrl("assets/ic_refresh.svg")
                     enabled: !healthTab.isProbingHealth
-                    font.pixelSize: UI.Theme.fontPx(10, healthTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, healthTab.fs)
                     onClicked: {
                         healthTab.healthRequested(true);
                         healthTab.cveRequested();
@@ -256,8 +258,8 @@ Item {
                     Layout.fillWidth: true
                     visible: !healthTab.cveReady
                     text: healthTab.isScanningCve ? (healthTab.cveStatus && healthTab.cveStatus.scanned ? qsTr("Scanning the running system with vulnix…") : qsTr("Scanning the running system with vulnix. The first scan downloads the NVD vulnerability database, which takes a few minutes.")) : healthTab.cveResult && healthTab.cveResult.isError ? healthTab.cveResult.value : qsTr("Not scanned yet. vulnix compares the packages of the running system with the NVD vulnerability database. The first scan downloads that database, which takes a few minutes; after that the Health tab scans on its own once a day.")
-                    color: healthTab.cveResult && healthTab.cveResult.isError ? UI.Theme.negative : "#9bacc4"
-                    font.pixelSize: UI.Theme.fontPx(10, healthTab.fs)
+                    color: healthTab.cveResult && healthTab.cveResult.isError ? UI.Theme.negative : UI.Theme.muted
+                    font.pixelSize: UI.Theme.fontPx(11, healthTab.fs)
                     wrapMode: Text.Wrap
                     lineHeight: 1.4
                 }
@@ -306,7 +308,7 @@ Item {
                     visible: healthTab.cveReady && healthTab.cveResult.cves > 0
                     text: qsTr("vulnix matches package names and versions against the NVD, so some may not apply; patches named after a CVE count as fixed. Add the ones you checked to a vulnix whitelist (Settings → Advanced).")
                     color: UI.Theme.muted
-                    font.pixelSize: UI.Theme.fontPx(9, healthTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(10, healthTab.fs)
                     wrapMode: Text.Wrap
                 }
                 RowLayout {
@@ -316,7 +318,7 @@ Item {
                         text: healthTab.isScanningCve ? qsTr("Scanning…") : healthTab.cveReady ? qsTr("Scan again") : healthTab.cveResult && healthTab.cveResult.isError ? qsTr("Try again") : qsTr("Scan for vulnerabilities")
                         glyph: Qt.resolvedUrl("assets/ic_refresh.svg")
                         enabled: !healthTab.isScanningCve
-                        font.pixelSize: UI.Theme.fontPx(10, healthTab.fs)
+                        font.pixelSize: UI.Theme.fontPx(11, healthTab.fs)
                         onClicked: healthTab.cveScanRequested(healthTab.cveReady)
                     }
                     UI.ActionButton {
@@ -365,8 +367,8 @@ Item {
                 visible: healthTab.ready && healthTab.h.failedUnits.length > 0
                 implicitHeight: unitList.implicitHeight + 12
                 radius: 9
-                color: "#03ffffff"
-                border.color: "#0effffff"
+                color: UI.Theme.card
+                border.color: UI.Theme.line
                 ColumnLayout {
                     id: unitList
                     anchors.left: parent.left
@@ -392,7 +394,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: unitRow.modelData.name.replace(/\.service$/, "") + (unitRow.modelData.paired ? "  +  .path" : "")
                                     color: healthTab.textColor
-                                    font.pixelSize: UI.Theme.fontPx(11, healthTab.fs)
+                                    font.pixelSize: UI.Theme.fontPx(12, healthTab.fs)
                                     elide: Text.ElideMiddle
                                 }
                                 Text {
@@ -401,7 +403,7 @@ Item {
                                     text: unitRow.modelData.why
                                     textFormat: Text.PlainText
                                     color: UI.Theme.muted
-                                    font.pixelSize: UI.Theme.fontPx(9, healthTab.fs)
+                                    font.pixelSize: UI.Theme.fontPx(10, healthTab.fs)
                                     wrapMode: Text.Wrap
                                 }
                             }

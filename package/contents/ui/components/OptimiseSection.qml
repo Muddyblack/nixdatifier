@@ -64,7 +64,7 @@ ColumnLayout {
         Layout.topMargin: 6
         Layout.bottomMargin: 4
         implicitHeight: 1
-        color: "#0dffffff"
+        color: UI.Theme.line
     }
     RowLayout {
         Layout.fillWidth: true
@@ -72,14 +72,14 @@ ColumnLayout {
         Text {
             text: qsTr("Deduplication")
             color: section.textColor
-            font.pixelSize: UI.Theme.fontPx(10, section.fs)
+            font.pixelSize: UI.Theme.fontPx(11, section.fs)
         }
         Text {
             objectName: "optimiseStatus"
             Layout.fillWidth: true
             text: section.statusText()
-            color: section.automatic ? UI.Theme.positive : section.suggest ? UI.Theme.changed : "#8fa0b7"
-            font.pixelSize: UI.Theme.fontPx(9, section.fs)
+            color: section.automatic ? UI.Theme.positive : section.suggest ? UI.Theme.changed : UI.Theme.muted
+            font.pixelSize: UI.Theme.fontPx(10, section.fs)
             horizontalAlignment: Text.AlignRight
             wrapMode: Text.Wrap
         }
@@ -91,8 +91,8 @@ ColumnLayout {
             objectName: "optimiseEstimate"
             Layout.fillWidth: true
             text: section.estimating ? qsTr("Estimating (sampling the store)…") : !section.estimate ? qsTr("What optimising would free is not estimated yet.") : section.estimate.isError ? section.estimate.value : section.estimate.bytes > 0 ? qsTr("≈ %1 could be freed").arg(UI.Theme.formatBytes(section.estimate.bytes)) : qsTr("Little or nothing to free")
-            color: section.estimate && !section.estimate.isError && section.estimate.bytes > 0 ? UI.Theme.changed : "#8fa0b7"
-            font.pixelSize: UI.Theme.fontPx(9, section.fs)
+            color: section.estimate && !section.estimate.isError && section.estimate.bytes > 0 ? UI.Theme.changed : UI.Theme.muted
+            font.pixelSize: UI.Theme.fontPx(10, section.fs)
             wrapMode: Text.Wrap
             HoverHandler {
                 id: estimateHover
@@ -106,7 +106,7 @@ ColumnLayout {
             glyph: Qt.resolvedUrl("../assets/ic_refresh.svg")
             flatStyle: true
             implicitHeight: 23 * section.fs
-            font.pixelSize: UI.Theme.fontPx(9, section.fs)
+            font.pixelSize: UI.Theme.fontPx(10, section.fs)
             tip: qsTr("Sample about 1000 store paths and check which of their files already exist elsewhere. Takes a few seconds; the result is rough.")
             enabled: !section.estimating
             onClicked: section.estimateRequested(true)
@@ -117,8 +117,8 @@ ColumnLayout {
         visible: !!section.lastRun
         Layout.fillWidth: true
         text: !section.lastRun ? "" : section.lastRun.freedBytes >= 0 ? qsTr("Last run %1: freed %2").arg(section.shortDate(section.lastRun.timestamp)).arg(UI.Theme.formatBytes(section.lastRun.freedBytes) || "0 B") : qsTr("Last run %1").arg(section.shortDate(section.lastRun.timestamp))
-        color: "#8fa0b7"
-        font.pixelSize: UI.Theme.fontPx(9, section.fs)
+        color: UI.Theme.muted
+        font.pixelSize: UI.Theme.fontPx(10, section.fs)
         wrapMode: Text.Wrap
     }
     Notice {
@@ -143,7 +143,7 @@ ColumnLayout {
         Layout.topMargin: 4
         text: qsTr("Optimise store…")
         glyph: Qt.resolvedUrl("../assets/ic_disk.svg")
-        font.pixelSize: UI.Theme.fontPx(10, section.fs)
+        font.pixelSize: UI.Theme.fontPx(11, section.fs)
         tip: qsTr("Replace identical files with hard links to one copy (nix-store --optimise). Nothing is deleted; it reads the whole store and can take a while.")
         enabled: !section.busy
         onClicked: section.optimiseRequested()

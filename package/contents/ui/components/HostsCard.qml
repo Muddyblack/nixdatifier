@@ -80,7 +80,7 @@ ColumnLayout {
             Layout.fillWidth: true
             text: qsTr("Hosts")
             color: card.textColor
-            font.pixelSize: UI.Theme.fontPx(11, card.fs)
+            font.pixelSize: UI.Theme.fontPx(12, card.fs)
             font.weight: Font.DemiBold
         }
         UI.ActionButton {
@@ -131,14 +131,14 @@ ColumnLayout {
                     Text {
                         text: row.modelData.name
                         color: card.textColor
-                        font.pixelSize: UI.Theme.fontPx(10, card.fs)
+                        font.pixelSize: UI.Theme.fontPx(11, card.fs)
                         font.weight: Font.Medium
                     }
                     Text {
                         visible: row.modelData.local
                         text: qsTr("this machine")
                         color: UI.Theme.muted
-                        font.pixelSize: UI.Theme.fontPx(9, card.fs)
+                        font.pixelSize: UI.Theme.fontPx(10, card.fs)
                     }
                     Item {
                         Layout.fillWidth: true
@@ -146,7 +146,7 @@ ColumnLayout {
                     Text {
                         text: card.stateLabel(row.i)
                         color: card.tone(row.i)
-                        font.pixelSize: UI.Theme.fontPx(9, card.fs)
+                        font.pixelSize: UI.Theme.fontPx(10, card.fs)
                     }
                 }
                 Text {
@@ -154,7 +154,7 @@ ColumnLayout {
                     visible: text !== ""
                     text: card.details(row.i)
                     color: UI.Theme.muted
-                    font.pixelSize: UI.Theme.fontPx(9, card.fs)
+                    font.pixelSize: UI.Theme.fontPx(10, card.fs)
                     elide: Text.ElideRight
                     ToolTip.text: text
                     ToolTip.visible: detailsHover.hovered && truncated

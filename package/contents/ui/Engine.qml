@@ -3904,7 +3904,14 @@ Item {
         onTriggered: Panels.check(root, false)
     }
 
+    onIsBusyChanged: refreshPendingPush()
+    // The push button's count: read on open and after anything that ran here.
+    function refreshPendingPush() {
+        if (root.expanded && root.autoStart && root.initialized && !root.isBusy && root.configRepo !== "")
+            root.probeGitStatus();
+    }
     onExpandedChanged: {
+        root.refreshPendingPush();
         // A rebuild started in a terminal (or by another window) shows here too.
         if (root.expanded && root.isNixOS && root.autoStart)
             root.pollRebuild();

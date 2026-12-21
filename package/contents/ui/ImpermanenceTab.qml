@@ -70,8 +70,8 @@ Item {
     anchors.fill: parent
     visible: activeViewMode === "impermanence"
 
-    readonly property color secondary: "#a9b5c7"
-    readonly property color tertiary: "#8794a8"
+    readonly property color secondary: UI.Theme.muted
+    readonly property color tertiary: UI.Theme.faint
     readonly property var severityRank: ({
             "high": 0,
             "medium": 1,
@@ -810,7 +810,7 @@ Item {
                             height: 20
                             radius: 4
                             color: er.selected ? er.accent : "transparent"
-                            border.color: parent.activeFocus ? er.accent : "#8794a8"
+                            border.color: parent.activeFocus ? er.accent : UI.Theme.faint
                             border.width: parent.activeFocus ? 2 : 1
                             UI.Icon {
                                 anchors.centerIn: parent
@@ -858,7 +858,7 @@ Item {
                             visible: er.subtitle !== ""
                             text: er.subtitle
                             textFormat: Text.PlainText
-                            color: "#a9b5c7"
+                            color: UI.Theme.muted
                             font.family: er.monoSubtitle ? UI.Theme.fixedWidthFont.family : Qt.application.font.family
                             font.pixelSize: UI.Theme.fontPx(11, er.fs)
                             elide: Text.ElideMiddle
@@ -907,7 +907,7 @@ Item {
                     visible: er.detail !== ""
                     text: er.detail
                     textFormat: Text.PlainText
-                    color: "#a9b5c7"
+                    color: UI.Theme.muted
                     font.pixelSize: UI.Theme.fontPx(11, er.fs)
                     wrapMode: Text.Wrap
                     lineHeight: 1.35
@@ -961,7 +961,7 @@ Item {
         Layout.fillWidth: true
         implicitHeight: surfaceColumn.implicitHeight + 8
         radius: 10
-        color: "#04ffffff"
+        color: UI.Theme.card
         ColumnLayout {
             id: surfaceColumn
             anchors.left: parent.left
@@ -1004,7 +1004,7 @@ Item {
             visible: lh.note !== ""
             text: lh.note
             textFormat: Text.PlainText
-            color: "#a9b5c7"
+            color: UI.Theme.muted
             font.pixelSize: UI.Theme.fontPx(11, lh.fs)
             wrapMode: Text.Wrap
             lineHeight: 1.35
@@ -1038,7 +1038,7 @@ Item {
         property real fs: tab.fs
         Layout.fillWidth: true
         textFormat: Text.PlainText
-        color: "#8794a8"
+        color: UI.Theme.faint
         font.pixelSize: UI.Theme.fontPx(11, fs)
         wrapMode: Text.Wrap
         lineHeight: 1.4
@@ -1063,7 +1063,7 @@ Item {
             leftPadding: 10
             background: Rectangle {
                 radius: 8
-                color: "#06ffffff"
+                color: UI.Theme.card
                 border.color: parent.activeFocus ? tab.accentColor : "transparent"
             }
             onTextEdited: {
@@ -1193,7 +1193,7 @@ Item {
                         visible: disk.modelData.total > 0
                         implicitHeight: 6
                         radius: 3
-                        color: "#10ffffff"
+                        color: UI.Theme.line
                         Rectangle {
                             width: parent.width * Math.min(1, disk.share)
                             height: parent.height
@@ -1230,7 +1230,7 @@ Item {
             Layout.fillWidth: true
             implicitHeight: Math.round(36 * tab.fs)
             radius: 9
-            color: "#06ffffff"
+            color: UI.Theme.card
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 3

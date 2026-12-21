@@ -12,28 +12,16 @@ target=${1:?}; base=${2:?}
 added=0 removed=0 changed=0 added_bytes=0 removed_bytes=0
 
 # Convert a human-readable size token (e.g. "+45.6 MiB", "-12 KiB", "+512 B")
-# to an integer number of bytes. Prints 0 on unrecognised input.
+# to whole bytes in $bytes; 0 on unrecognised input. Builtins only: this runs
+# for every changed package, often several hundred per generation.
 parse_bytes() {
-    local token=${1//,/}   # strip thousands separators
-    local sign=1
-    [[ "$token" =~ ^- ]] && sign=-1
-    token=${token#[+-]}
-    local num unit
-    read -r num unit <<< "$token"
-    num=${num//,/}
-    local mult=1
-    case "$unit" in
-        KiB|KB|K) mult=1024 ;;
-        MiB|MB|M) mult=$((1024*1024)) ;;
-        GiB|GB|G) mult=$((1024*1024*1024)) ;;
-        TiB|TB|T) mult=$((1024*1024*1024*1024)) ;;
-        B|"")      mult=1 ;;
-        *) echo 0; return ;;
-    esac
-    # Use awk for float→int multiplication (bash can't do floats).
-    local bytes
-    bytes=$(awk -v n="$num" -v m="$mult" 'BEGIN { printf "%d", n * m }' 2>/dev/null) || bytes=0
-    echo $((sign * bytes))
+    bytes=0
+    [[ ${1//,/} =~ ^[[:space:]]*([+-]?)([0-9]+)(\.([0-9]+))?[[:space:]]*([KMGT]?)i?B?[[:space:]]*$ ]] || return 0
+    local sign=${BASH_REMATCH[1]} whole=${BASH_REMATCH[2]} part=${BASH_REMATCH[4]:0:6} mult=1
+    case ${BASH_REMATCH[5]} in K) mult=1024 ;; M) mult=$((1024 ** 2)) ;; G) mult=$((1024 ** 3)) ;; T) mult=$((1024 ** 4)) ;; esac
+    bytes=$((10#$whole * mult))
+    [[ -z $part ]] || bytes=$((bytes + 10#$part * mult / 10 ** ${#part}))
+    [[ $sign != - ]] || bytes=$((-bytes))
 }
 
 if [[ "$target" != "$base" ]]; then
@@ -53,13 +41,13 @@ if [[ "$target" != "$base" ]]; then
             *" -> "*) old=${rest%%" -> "*}; new=${rest#*" -> "} ;;
             *) continue ;;
         esac
-        local_bytes=$(parse_bytes "$size_token")
+        parse_bytes "$size_token"
         if [[ "$old" == "∅" || "$old" == null ]]; then
             added=$((added + 1))
-            [[ "$local_bytes" -gt 0 ]] && added_bytes=$((added_bytes + local_bytes))
+            [[ "$bytes" -gt 0 ]] && added_bytes=$((added_bytes + bytes))
         elif [[ "$new" == "∅" || "$new" == null ]]; then
             removed=$((removed + 1))
-            [[ "$local_bytes" -lt 0 ]] && removed_bytes=$((removed_bytes - local_bytes))
+            [[ "$bytes" -lt 0 ]] && removed_bytes=$((removed_bytes - bytes))
         else
             changed=$((changed + 1))
         fi

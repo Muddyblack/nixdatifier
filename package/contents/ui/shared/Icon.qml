@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Effects
+import QtQuick.Controls.impl
 
 Item {
     id: icon
@@ -21,7 +21,10 @@ Item {
             "user-identity": "ic_user",
             "clock": "ic_clock",
             "view-calendar": "ic_calendar",
-            "dialog-warning": "ic_warning"
+            "dialog-warning": "ic_warning",
+            "view-hidden": "ic_hidden",
+            "view-visible": "ic_visible",
+            "document-edit": "ic_edit"
         })
     readonly property string fallbackSource: fallbackIcons[source] ? Qt.resolvedUrl("../assets/" + fallbackIcons[source] + ".svg").toString() : ""
     implicitWidth: 18
@@ -43,20 +46,14 @@ Item {
             });
         }
     }
-    Image {
-        id: bitmap
+    // Tints the picture once when it loads. A MultiEffect per icon kept an
+    // offscreen texture and its own shader passes for every one of them.
+    IconImage {
         anchors.fill: parent
         source: native.active ? "" : icon.source.indexOf("/") >= 0 ? icon.source : (icon.fallbackSource || Theme.iconResolver(icon.source))
-        sourceSize.width: Math.max(1, icon.width * 2)
-        sourceSize.height: Math.max(1, icon.height * 2)
+        sourceSize: Qt.size(Math.max(1, icon.width * 2), Math.max(1, icon.height * 2))
         fillMode: Image.PreserveAspectFit
-        visible: !native.active && (!icon.isMask || GraphicsInfo.api === GraphicsInfo.Software)
-    }
-    MultiEffect {
-        anchors.fill: bitmap
-        source: bitmap
-        visible: !native.active && icon.isMask && GraphicsInfo.api !== GraphicsInfo.Software
-        colorization: 1
-        colorizationColor: icon.color
+        visible: !native.active
+        color: icon.isMask ? icon.color : "transparent"
     }
 }

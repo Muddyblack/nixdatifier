@@ -60,6 +60,7 @@ Item {
     signal diffModeToggle(int genNum)
     signal copyToClipboard(string text)
     signal compareWithRequested(int genA, int genB)
+    signal compareOpened
     signal refreshRequested
     signal configureRequested
     // Why the list is empty: the doctor checklist (Engine.diagnose).
@@ -164,99 +165,102 @@ Item {
         anchors.fill: parent
         spacing: 4
 
-        // Search bar
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 31 * timelineTab.fs
-            radius: 5
-            color: Qt.rgba(1, 1, 1, 0.025)
-            border.color: timelineSearch.activeFocus ? Qt.rgba(timelineTab.accentColor.r, timelineTab.accentColor.g, timelineTab.accentColor.b, 0.55) : Qt.rgba(1, 1, 1, 0.10)
-            border.width: 1
-            Behavior on border.color {
-                ColorAnimation {
-                    duration: 110
-                }
-            }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 6
-                spacing: 6
-
-                UI.Icon {
-                    source: Qt.resolvedUrl("assets/ic_search.svg")
-                    implicitWidth: 12
-                    implicitHeight: 12
-                    color: UI.Theme.muted
-                    isMask: true
-                }
-                TextInput {
-                    id: timelineSearch
-                    objectName: "generationSearch"
-                    Layout.fillWidth: true
-                    font.pixelSize: timelineTab.fpx(9)
-                    color: timelineTab.textColor
-                    clip: true
-                    onTextChanged: timelineTab.searchText = text
-                    KeyNavigation.priority: KeyNavigation.BeforeItem
-                    Keys.onEscapePressed: text = ""
-
-                    Text {
-                        anchors.fill: parent
-                        visible: timelineSearch.text === ""
-                        text: qsTr("Search generations, packages, dates…")
-                        color: timelineTab.textColor
-                        opacity: 0.30
-                        font.pixelSize: timelineTab.fpx(9)
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                }
-                // Result count
-                Text {
-                    visible: timelineSearch.text !== ""
-                    text: qsTr("%1 / %2").arg(timelineTab.filteredGenerations.length).arg(timelineTab.generations.length)
-                    color: timelineTab.textColor
-                    opacity: 0.45
-                    font.pixelSize: timelineTab.fpx(8)
-                    font.family: UI.Theme.fixedWidthFont.family
-                }
-                // Clear button
-                Text {
-                    visible: timelineSearch.text !== ""
-                    text: "×"
-                    color: timelineTab.textColor
-                    opacity: clearMa.containsMouse ? 0.85 : 0.55
-                    font.pixelSize: timelineTab.fpx(12)
-                    font.bold: true
-                    MouseArea {
-                        id: clearMa
-                        anchors.fill: parent
-                        anchors.margins: -4
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: timelineSearch.text = ""
-                    }
-                }
-            }
-        }
-
+        // Search bar, with the count inside it and Compare beside it
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 12
-            Layout.bottomMargin: 10
-            Text {
+            Layout.bottomMargin: 8
+            spacing: 8
+            Rectangle {
                 Layout.fillWidth: true
-                text: qsTr("SYSTEM HISTORY")
-                color: "#8491a4"
-                font.pixelSize: 9 * timelineTab.fs
-                font.letterSpacing: 1
+                Layout.preferredHeight: 32 * timelineTab.fs
+                radius: 7
+                color: Qt.rgba(1, 1, 1, 0.025)
+                border.color: timelineSearch.activeFocus ? Qt.rgba(timelineTab.accentColor.r, timelineTab.accentColor.g, timelineTab.accentColor.b, 0.55) : Qt.rgba(1, 1, 1, 0.10)
+                border.width: 1
+                Behavior on border.color {
+                    ColorAnimation {
+                        duration: 110
+                    }
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 6
+                    spacing: 6
+
+                    UI.Icon {
+                        source: Qt.resolvedUrl("assets/ic_search.svg")
+                        implicitWidth: 12
+                        implicitHeight: 12
+                        color: UI.Theme.muted
+                        isMask: true
+                    }
+                    TextInput {
+                        id: timelineSearch
+                        objectName: "generationSearch"
+                        Layout.fillWidth: true
+                        font.pixelSize: timelineTab.fpx(10)
+                        color: timelineTab.textColor
+                        clip: true
+                        onTextChanged: timelineTab.searchText = text
+                        KeyNavigation.priority: KeyNavigation.BeforeItem
+                        Keys.onEscapePressed: text = ""
+
+                        Text {
+                            anchors.fill: parent
+                            visible: timelineSearch.text === ""
+                            text: qsTr("Search generations, packages, dates…")
+                            color: UI.Theme.faint
+                            elide: Text.ElideRight
+                            font.pixelSize: timelineTab.fpx(10)
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                    Text {
+                        objectName: "generationCount"
+                        visible: timelineSearch.text === "" && timelineTab.generations.length > 0
+                        text: qsTr("%1 generations").arg(timelineTab.generations.length)
+                        color: UI.Theme.faint
+                        font.pixelSize: 10 * timelineTab.fs
+                    }
+                    // Result count
+                    Text {
+                        visible: timelineSearch.text !== ""
+                        text: qsTr("%1 / %2").arg(timelineTab.filteredGenerations.length).arg(timelineTab.generations.length)
+                        color: timelineTab.textColor
+                        opacity: 0.45
+                        font.pixelSize: timelineTab.fpx(10)
+                        font.family: UI.Theme.fixedWidthFont.family
+                    }
+                    // Clear button
+                    Text {
+                        visible: timelineSearch.text !== ""
+                        text: "×"
+                        color: timelineTab.textColor
+                        opacity: clearMa.containsMouse ? 0.85 : 0.55
+                        font.pixelSize: timelineTab.fpx(13)
+                        font.bold: true
+                        MouseArea {
+                            id: clearMa
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: timelineSearch.text = ""
+                        }
+                    }
+                }
             }
-            Text {
-                objectName: "generationCount"
-                text: qsTr("%1 generations").arg(timelineTab.generations.length)
-                color: "#7f8ba0"
-                font.pixelSize: 10 * timelineTab.fs
+            UI.ActionButton {
+                objectName: "openCompareView"
+                visible: timelineTab.generations.length > 1
+                text: timelineTab.width >= 400 * timelineTab.fs ? qsTr("Compare") : ""
+                tip: qsTr("Compare the packages of two generations")
+                glyph: Qt.resolvedUrl("assets/ic_outline_compare.svg")
+                implicitHeight: 32 * timelineTab.fs
+                font.pixelSize: 11 * timelineTab.fs
+                onClicked: timelineTab.compareOpened()
             }
         }
 
@@ -475,10 +479,30 @@ Item {
             color: UI.Theme.wash(timelineTab.travelColor, .035)
         }
     }
-    SequentialAnimation on travelProgress {
-        running: timelineTab.uiActive && timelineTab.visible && timelineTab.enableMotion && timelineTab.travelAvailable
-        loops: Animation.Infinite
+    // One trip to the next boot and back, then a rest: a loop without end would
+    // redraw the window at full frame rate for as long as it is open.
+    readonly property bool travelWanted: uiActive && visible && enableMotion && travelAvailable
+    onTravelWantedChanged: {
+        travelRest.stop();
+        if (travelWanted) {
+            travelTrip.restart();
+        } else {
+            travelTrip.stop();
+            travelProgress = 0;
+        }
+    }
+    Timer {
+        id: travelRest
+        interval: 6000
+        onTriggered: if (timelineTab.travelWanted)
+            travelTrip.restart()
+    }
+    SequentialAnimation {
+        id: travelTrip
+        onFinished: travelRest.restart()
         NumberAnimation {
+            target: timelineTab
+            property: "travelProgress"
             from: 0
             to: 1
             duration: 1400
@@ -488,16 +512,13 @@ Item {
             duration: 300
         }
         NumberAnimation {
+            target: timelineTab
+            property: "travelProgress"
             from: 1
             to: 0
             duration: 1400
             easing.type: Easing.InOutSine
         }
-        PauseAnimation {
-            duration: 600
-        }
-        onRunningChanged: if (!running)
-            timelineTab.travelProgress = 0
     }
 
     // Loading spinner
@@ -557,16 +578,16 @@ Item {
             Text {
                 width: parent.width
                 text: emptyScroll.noMatches ? qsTr("No matching generations.") : qsTr("No generations found.")
-                color: "#91a4bd"
-                font.pixelSize: 11 * timelineTab.fs
+                color: UI.Theme.muted
+                font.pixelSize: 12 * timelineTab.fs
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
             }
             Text {
                 width: parent.width
                 text: emptyScroll.noMatches ? qsTr("Try a generation number, package, or date.") : qsTr("Below is what was checked and how to fix what failed.")
-                color: "#91a4bd"
-                font.pixelSize: 10 * timelineTab.fs
+                color: UI.Theme.muted
+                font.pixelSize: 11 * timelineTab.fs
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
             }
@@ -578,7 +599,7 @@ Item {
                     objectName: "clearGenerationSearch"
                     text: qsTr("Clear search")
                     flatStyle: true
-                    font.pixelSize: 9 * timelineTab.fs
+                    font.pixelSize: 10 * timelineTab.fs
                     onClicked: timelineSearch.text = ""
                 }
                 UI.ActionButton {

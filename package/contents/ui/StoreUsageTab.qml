@@ -66,8 +66,8 @@ Item {
             Layout.fillWidth: true
             implicitHeight: list.implicitHeight + 12
             radius: 9
-            color: "#03ffffff"
-            border.color: "#0effffff"
+            color: UI.Theme.card
+            border.color: UI.Theme.line
             ColumnLayout {
                 id: list
                 anchors.left: parent.left
@@ -90,7 +90,7 @@ Item {
                         color: section.textColor
                         opacity: .85
                         font.family: UI.Theme.fixedWidthFont.family
-                        font.pixelSize: UI.Theme.fontPx(9, section.fs)
+                        font.pixelSize: UI.Theme.fontPx(10, section.fs)
                         wrapMode: Text.WrapAnywhere
                         Rectangle {
                             visible: index > 0
@@ -107,6 +107,8 @@ Item {
     UI.ScrollView {
         id: scroll
         anchors.fill: parent
+        anchors.rightMargin: -12
+        gutter: 12
         clip: true
         contentWidth: availableWidth
         ColumnLayout {
@@ -117,16 +119,16 @@ Item {
                 Layout.fillWidth: true
                 Layout.bottomMargin: 14
                 text: qsTr("Find out what keeps a store path from being garbage-collected.")
-                color: "#9bacc4"
-                font.pixelSize: UI.Theme.fontPx(11, storeUsageTab.fs)
+                color: UI.Theme.muted
+                font.pixelSize: UI.Theme.fontPx(12, storeUsageTab.fs)
                 wrapMode: Text.Wrap
                 lineHeight: 1.5
             }
             Text {
                 Layout.bottomMargin: 7
                 text: qsTr("Store path")
-                color: "#a3b2c9"
-                font.pixelSize: UI.Theme.fontPx(10, storeUsageTab.fs)
+                color: UI.Theme.muted
+                font.pixelSize: UI.Theme.fontPx(11, storeUsageTab.fs)
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -149,7 +151,7 @@ Item {
                     glyph: Qt.resolvedUrl("assets/ic_search.svg")
                     primary: true
                     accent: storeUsageTab.accentColor
-                    font.pixelSize: UI.Theme.fontPx(10, storeUsageTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, storeUsageTab.fs)
                     enabled: pathField.text.trim() !== "" && !storeUsageTab.isProbingStoreUsage
                     onClicked: storeUsageTab.inspect()
                 }
@@ -206,7 +208,7 @@ Item {
                 text: qsTr("Why is this here?")
                 flatStyle: true
                 implicitHeight: 24 * storeUsageTab.fs
-                font.pixelSize: 9 * storeUsageTab.fs
+                font.pixelSize: 10 * storeUsageTab.fs
                 onClicked: storeUsageTab.whyRequested(storeUsageTab.whyPkg, false)
             }
             WhyChain {
