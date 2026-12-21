@@ -406,11 +406,13 @@ Item {
             compare(jobs.length, 1);
             compare(jobs[0].cmd.indexOf("NIXDATIFIER_CONFIG_REPO='/home/u/my config' "), 0, jobs[0].cmd);
             verify(jobs[0].cmd.indexOf(" push --message '-fix: it'\\''s done'") >= 0, jobs[0].cmd);
-            jobs[0].callback(jobs[0].cmd, "→ git push\n ! [rejected]  main -> main (fetch first)", "", 1);
+            jobs[0].callback(jobs[0].cmd, "→ git push\n ! [rejected]  main -> main (fetch first)\n→ why: The remote moved.\n→ fix: git pull --rebase", "", 1);
             verify(!core.isBusy);
             verify(!core.isPushing);
             compare(core.pushResult.ok, false);
-            verify(core.pushResult.output.indexOf("rejected") >= 0);
+            compare(core.pushResult.output, "→ git push\n ! [rejected]  main -> main (fetch first)");
+            compare(core.pushResult.why, "The remote moved.");
+            compare(core.pushResult.fix, "git pull --rebase");
             verify(jobs.some(j => j.cmd.indexOf("/git-push' status") >= 0), "the status is read again after a push");
             jobs[jobs.findIndex(j => j.cmd.indexOf("/git-push' status") >= 0)].callback("", "", "git-push: /home/u/my config is not a git repository", 3);
             compare(core.gitStatus.isError, true);

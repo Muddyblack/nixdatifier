@@ -277,34 +277,54 @@ Item {
             mouseClick(findChild(view, "commandsClose"));
             tryCompare(view, "visible", false);
         }
-        function test_commands_panel_commits_and_pushes_the_config_repo() {
+        function test_push_panel_commits_and_pushes_the_config_repo() {
+            const status = (ahead, behind, rows) => core.parseGitStatus("branch=main\nupstream=origin/main\nahead=" + ahead + "\nbehind=" + behind + "\n\x1e\n" + rows);
             cfg.configRepoPath = "";
-            cfg.customCommands = "[]";
-            mouseClick(findChild(app, "commandsButton"));
-            const view = findChild(app, "commandsView");
-            tryCompare(view, "visible", true);
-            verify(!findChild(view, "gitSection").visible, "no config repository, no git section");
-            mouseClick(findChild(view, "commandsClose"));
+            const launcher = findChild(app, "pushPanelButton");
+            verify(!launcher.visible, "no config repository, no push button");
             cfg.configRepoPath = "/home/u/nixos-config";
-            mouseClick(findChild(app, "commandsButton"));
+            mouseClick(launcher);
+            const view = findChild(app, "pushView");
             tryCompare(view, "visible", true);
-            verify(findChild(view, "gitSection").visible);
             const button = findChild(view, "pushButton");
-            tryVerify(() => core.gitStatus && core.gitStatus.clean);
-            verify(!button.enabled, "nothing to commit and nothing ahead");
-            core.gitStatus = core.parseGitStatus("repo=/home/u/nixos-config\nbranch=main\nupstream=origin/main\nahead=0\nbehind=0\n\x1e\n M flake.lock\n");
-            verify(button.enabled);
-            compare(findChild(view, "gitBranch").text, "main → origin/main · 0 ahead · 0 behind");
-            findChild(view, "pushMessage").text = "update inputs";
-            mouseClick(button);
-            tryVerify(() => core.pushResult !== null && core.pushResult.ok);
-            verify(!findChild(view, "pushFailure").visible);
+            const headline = findChild(view, "pushHeadline");
+            tryVerify(() => core.gitStatus !== null && !core.isLoadingGitStatus);
+            core.gitStatus = status(0, 0, "");
+            compare(headline.text, "Everything is pushed");
+            verify(!button.visible, "nothing to commit and nothing ahead");
+            core.gitStatus = status(2, 0, "");
+            compare(headline.text, "2 commits to push");
+            compare(button.text, "Push");
+            verify(!findChild(view, "pushMessage").visible, "nothing to commit needs no message");
+            core.gitStatus = status(0, 1, " M flake.lock\n?? \"modules/my host.nix\"\n");
+            compare(headline.text, "2 changed files");
+            verify(findChild(view, "pushBehind").visible);
+            const row = view.describe(core.gitStatus.files[1]);
+            compare([row.label, row.folder, row.name], ["New", "modules/", "my host.nix"]);
             core.pushResult = {
                 ok: false,
-                output: "! [rejected]"
+                output: "! [rejected]",
+                why: "The remote moved.",
+                fix: "git pull --rebase"
             };
             verify(findChild(view, "pushFailure").visible);
-            mouseClick(findChild(view, "commandsClose"));
+            compare(findChild(view, "pushWhy").text, "The remote moved.");
+            verify(!findChild(view, "pushOutput").visible, "git's output is one click away");
+            findChild(view, "pushOutputToggle").clicked();
+            verify(findChild(view, "pushOutput").visible);
+            core.pushResult = null;
+            core.gitStatus = status(0, 0, " M flake.lock\n");
+            const message = findChild(view, "pushMessage");
+            message.text = "update inputs";
+            tryVerify(() => button.visible && button.enabled);
+            wait(50);
+            mouseClick(button);
+            tryVerify(() => core.pushResult !== null && core.pushResult.ok);
+            compare(message.text, "", "a pushed message is not reused");
+            core.gitStatus = core.parseGitStatus("branch=\nupstream=\nahead=0\nbehind=0\n\x1e\n M flake.lock\n");
+            verify(!button.visible, "a detached HEAD cannot be pushed");
+            mouseClick(findChild(view, "pushClose"));
+            tryCompare(view, "visible", false);
             cfg.configRepoPath = "";
             core.gitStatus = null;
             core.pushResult = null;

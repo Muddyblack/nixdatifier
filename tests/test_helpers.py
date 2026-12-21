@@ -2652,7 +2652,7 @@ class ConfigPush(HelperCase):
         self.assertIn("branch=main\n", meta)
         self.assertIn("upstream=origin/main\n", meta)
         self.assertIn("ahead=0\n", meta)
-        self.assertEqual(sorted(files.splitlines()), [" M flake.nix", "?? flake.lock", "?? modules/"])
+        self.assertEqual(sorted(files.splitlines()), [" M flake.nix", "?? flake.lock", "?? modules/podman.nix"])
 
     def test_status_helper_refuses_a_folder_without_git(self):
         plain = self.root / "plain"
@@ -2667,12 +2667,14 @@ class ConfigPush(HelperCase):
         self.assertEqual(data["branch"], "main")
         self.assertEqual(data["upstream"], "origin/main")
         self.assertEqual((data["ahead"], data["behind"], data["clean"]), (0, 0, False))
-        self.assertIn({"status": "??", "path": "modules/"}, data["files"])
+        self.assertIn({"status": "??", "path": "modules/podman.nix"}, data["files"])
         plain = self.cli("--plain", "push", "status").stdout.splitlines()
-        self.assertIn("??\tmodules/", plain)
+        self.assertIn("??\tmodules/podman.nix", plain)
         text = self.cli("push", "status").stdout
         self.assertIn("main → origin/main  (0 ahead, 0 behind)", text)
         self.assertIn("Changes  3", text)
+        self.assertIn("modified  flake.nix", text)
+        self.assertIn("new       modules/podman.nix", text)
 
     def test_push_commits_everything_and_pushes(self):
         self.change_files()
@@ -2714,8 +2716,40 @@ class ConfigPush(HelperCase):
         result = self.cli("--yes", "push")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("rejected", result.stdout + result.stderr)
-        entry = json.loads(self.cli("--json", "history").stdout)[0]
+        self.assertIn("→ why: The remote has commits", result.stdout)
+        fix = next(line for line in result.stdout.splitlines() if line.startswith("→ fix: "))
+        self.assertEqual(fix, f"→ fix: git -C {self.repo.resolve()} pull --rebase")
+        # The suggested command really does unblock the push.
+        subprocess.run(["bash", "-c", fix.removeprefix("→ fix: ")], env=self.env, check=True, capture_output=True)
+        self.assertEqual(self.cli("--yes", "push").returncode, 0)
+        self.assertEqual(self.git("-C", str(self.repo), "status", "--porcelain"), "")
+        entry = json.loads(self.cli("--json", "history").stdout)[1]
         self.assertEqual((entry["action"], entry["success"]), ("push", False))
+
+    def test_push_explains_a_branch_without_upstream(self):
+        self.git("-C", str(self.repo), "switch", "-qc", "laptop")
+        self.change_files()
+        result = self.cli("--yes", "push")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("→ why: This branch was never pushed", result.stdout)
+        self.assertIn("push -u origin laptop", result.stdout)
+
+    def test_push_explains_a_missing_remote(self):
+        self.git("-C", str(self.repo), "remote", "remove", "origin")
+        self.change_files()
+        result = self.cli("--yes", "push")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("→ why: This repository has no remote", result.stdout)
+
+    def test_push_commits_nothing_without_a_branch(self):
+        self.git("-C", str(self.repo), "switch", "-q", "--detach")
+        head = self.git("-C", str(self.repo), "rev-parse", "HEAD")
+        self.change_files()
+        result = self.cli("--yes", "push")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("switch main", result.stdout)
+        self.assertEqual(self.git("-C", str(self.repo), "rev-parse", "HEAD"), head)
+        self.assertIn("flake.lock", self.git("-C", str(self.repo), "status", "--porcelain"))
 
     def test_dry_run_and_confirmation_change_nothing(self):
         self.change_files()

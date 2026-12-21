@@ -3057,7 +3057,7 @@ Item {
     property var gitStatus: null            // {repo, branch, upstream, ahead, behind, clean, files} or {isError, value}
     property bool isLoadingGitStatus: false
     property bool isPushing: false
-    property var pushResult: null           // {ok, output} of the last push
+    property var pushResult: null           // {ok, output, why, fix} of the last push
     function parseGitStatus(text) {
         const parts = (text || "").split("\x1e");
         const meta = {};
@@ -3079,6 +3079,17 @@ Item {
             behind: parseInt(meta.behind, 10) || 0,
             clean: files.length === 0,
             files: files
+        };
+    }
+    // git-push adds "→ why:" and "→ fix:" lines when it knows why git refused.
+    function parsePushResult(text, code) {
+        const lines = text.split("\n");
+        const after = tag => (lines.find(l => l.startsWith(tag)) || "").slice(tag.length);
+        return {
+            ok: code === 0,
+            why: after("→ why: "),
+            fix: after("→ fix: "),
+            output: lines.filter(l => !l.startsWith("→ why: ") && !l.startsWith("→ fix: ")).join("\n")
         };
     }
     function probeGitStatus() {
@@ -3117,13 +3128,10 @@ Item {
         sh("NIXDATIFIER_CONFIG_REPO=" + shq(repo) + " " + cli(args, root.flakePath), function (c, out, err, code) {
             root.isBusy = false;
             root.isPushing = false;
-            root.pushResult = {
-                ok: code === 0,
-                output: [(out || "").trim(), (err || "").trim()].filter(t => t).join("\n")
-            };
+            root.pushResult = root.parsePushResult([(out || "").trim(), (err || "").trim()].filter(t => t).join("\n"), code);
             root.loadHistory();
             root.probeGitStatus();
-            root.pushToast(code === 0 ? qsTr("Config repository pushed.") : qsTr("Push failed — git's output is in the Commands panel."), code !== 0);
+            root.pushToast(code === 0 ? qsTr("Config repository pushed.") : qsTr("Push failed. The Push panel says why."), code !== 0);
         });
     }
 

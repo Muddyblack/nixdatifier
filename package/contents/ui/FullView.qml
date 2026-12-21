@@ -276,6 +276,7 @@ Pane {
     property bool rebuildOpen: false
     function openRebuild() {
         commandsOpen = false;
+        pushOpen = false;
         rebuildOpen = true;
         rebuildView.focusBack();
     }
@@ -292,7 +293,19 @@ Pane {
         commandsOpen = false;
         commandsButton.forceActiveFocus(Qt.OtherFocusReason);
     }
+    property bool pushOpen: false
+    function openPush() {
+        commandsOpen = false;
+        rebuildOpen = false;
+        pushOpen = true;
+        pushView.focusBack();
+    }
+    function closePush() {
+        pushOpen = false;
+        pushButton.forceActiveFocus(Qt.OtherFocusReason);
+    }
     onUiActiveChanged: if (!uiActive) {
+        pushOpen = false;
         commandsOpen = false;
         rebuildOpen = false;
     }
@@ -374,7 +387,7 @@ Pane {
     ColumnLayout {
         objectName: "mainPage"
         anchors.fill: parent
-        visible: !fullView.commandsOpen && !fullView.rebuildOpen && !fullView.toolsOverlayOpen
+        visible: !fullView.commandsOpen && !fullView.rebuildOpen && !fullView.pushOpen && !fullView.toolsOverlayOpen
         spacing: 0
         ColumnLayout {
             Layout.fillWidth: true
@@ -1220,6 +1233,18 @@ Pane {
                     onClicked: fullView.openRebuild()
                 }
                 UI.ActionButton {
+                    id: pushButton
+                    objectName: "pushPanelButton"
+                    visible: fullView.configRepo !== ""
+                    // Icon only where three labels would crowd out the storage figures.
+                    text: fullView.width >= 440 * fullView.fs ? qsTr("Push ›") : ""
+                    tip: qsTr("Commit and push your configuration")
+                    glyph: svg("ic_push")
+                    flatStyle: true
+                    font.pixelSize: 9 * fullView.fs
+                    onClicked: fullView.openPush()
+                }
+                UI.ActionButton {
                     id: commandsButton
                     objectName: "commandsButton"
                     visible: fullView.isNixOS && fullView.showCommandButtons
@@ -1255,7 +1280,7 @@ Pane {
                     }
                     color: fullView.accentColor
                     NumberAnimation on sweep {
-                        running: fullView.isSpinning && fullView.uiActive && fullView.enableMotion && !fullView.commandsOpen && !fullView.rebuildOpen && !progress.determinate
+                        running: fullView.isSpinning && fullView.uiActive && fullView.enableMotion && !fullView.commandsOpen && !fullView.rebuildOpen && !fullView.pushOpen && !progress.determinate
                         from: 0
                         to: 1
                         duration: 1600
@@ -1302,6 +1327,28 @@ Pane {
             fullView.configureRequested();
         }
     }
+    PushView {
+        id: pushView
+        objectName: "pushView"
+        anchors.fill: parent
+        visible: fullView.pushOpen
+        repo: fullView.configRepo
+        status: fullView.gitStatus
+        isLoading: fullView.isLoadingGitStatus
+        isPushing: fullView.isPushing
+        result: fullView.pushResult
+        isBusy: fullView.isBusy
+        textColor: fullView.textColor
+        accentColor: fullView.accentColor
+        fs: fullView.fs
+        working: fullView.isSpinning && fullView.uiActive
+        enableMotion: fullView.enableMotion
+        iconStyle: fullView.iconStyle
+        onCloseRequested: fullView.closePush()
+        onStatusRequested: fullView.gitStatusRequested()
+        onPushRequested: message => fullView.pushRequested(message)
+        onCopyRequested: t => fullView.copyToClipboard(t)
+    }
     CommandsView {
         id: commandsView
         objectName: "commandsView"
@@ -1326,20 +1373,12 @@ Pane {
             fullView.closeCommands();
             fullView.runCommand(cmd, label);
         }
-        configRepo: fullView.configRepo
-        gitStatus: fullView.gitStatus
-        isLoadingGitStatus: fullView.isLoadingGitStatus
-        isPushing: fullView.isPushing
-        pushResult: fullView.pushResult
-        onGitStatusRequested: fullView.gitStatusRequested()
-        onPushRequested: message => fullView.pushRequested(message)
-        onCopyRequested: t => fullView.copyToClipboard(t)
     }
     Item {
         id: toolsOverlay
         objectName: "toolsOverlay"
         anchors.fill: parent
-        visible: fullView.toolsOverlayOpen && !fullView.rebuildOpen && !fullView.commandsOpen
+        visible: fullView.toolsOverlayOpen && !fullView.rebuildOpen && !fullView.commandsOpen && !fullView.pushOpen
         ColumnLayout {
             anchors.fill: parent
             spacing: 0

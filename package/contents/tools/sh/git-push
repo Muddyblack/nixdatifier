@@ -6,10 +6,12 @@
 # git client: it shows what git says and runs three git commands.
 #
 # status prints key=value lines (repo, branch, upstream, ahead, behind), a
-#   \x1e line, then `git status --porcelain` rows ("XY path").
+#   \x1e line, then `git status --porcelain` rows ("XY path"), every new file on
+#   its own row, since all of them will be committed.
 # run commits everything (git add -A, then git commit when something is staged)
 #   and pushes. Each git command is printed before it runs; git's own output and
-#   exit status pass through unchanged.
+#   exit status pass through unchanged. When git refuses for a reason we know,
+#   "→ why: TEXT" and "→ fix: COMMAND" lines follow; both front ends show them.
 #
 # Exit codes: git's own; 2 bad arguments; 3 not a git repository / no git.
 set -uo pipefail
@@ -32,17 +34,50 @@ case $sub in
             read -r behind ahead < <(git -C "$repo" rev-list --left-right --count '@{u}...HEAD' 2>/dev/null) || true
         fi
         printf 'repo=%s\nbranch=%s\nupstream=%s\nahead=%s\nbehind=%s\n\x1e\n' "$repo" "$branch" "$upstream" "${ahead:-0}" "${behind:-0}"
-        git -C "$repo" status --porcelain=v1
+        git -C "$repo" -c core.quotePath=false status --porcelain=v1 --untracked-files=all
         ;;
     run)
         message=${3:-update config}
         step() { printf '→ git %s\n' "$*"; git -C "$repo" "$@"; }
+        g="git -C $(printf '%q' "$repo")"
+        explain() { printf '→ why: %s\n→ fix: %s\n' "$1" "$2"; }
+        # A commit made here would belong to no branch and could not be pushed.
+        if ! git -C "$repo" symbolic-ref -q HEAD >/dev/null; then
+            branch=$(git -C "$repo" for-each-ref --format='%(refname:short)' refs/heads | grep -xE 'main|master' | head -n 1)
+            explain 'No branch is checked out, so there is nothing to push to. Nothing was committed.' "$g switch ${branch:-BRANCH}"
+            exit 1
+        fi
         step add -A || exit
         if git -C "$repo" diff --cached --quiet; then
             echo 'Nothing new to commit.'
         else
-            step commit -m "$message" || exit
+            step commit -m "$message" || {
+                rc=$?
+                git -C "$repo" var GIT_AUTHOR_IDENT >/dev/null 2>&1 ||
+                    explain 'Git does not know who you are yet, so it cannot commit.' "$g config user.email you@example.com && $g config user.name 'Your Name'"
+                exit "$rc"
+            }
         fi
-        step push
+        log=$(mktemp) || exit 1
+        trap 'rm -f "$log"' EXIT
+        # Untranslated, so the reason can be recognised below.
+        LC_ALL=C.UTF-8 step push 2>&1 | tee "$log"
+        rc=${PIPESTATUS[0]}
+        ((rc)) || exit 0
+        said() { grep -qiE "$1" "$log"; }
+        if said 'fetch first|non-fast-forward'; then
+            explain 'The remote has commits you do not have here yet. Bring them in, then push again.' "$g pull --rebase"
+        elif said 'no configured push destination'; then
+            explain 'This repository has no remote to push to. Add one, then push again.' "$g remote add origin URL"
+        elif said 'has no upstream branch'; then
+            branch=$(git -C "$repo" symbolic-ref --short -q HEAD)
+            remote=$(git -C "$repo" remote | grep -x origin || git -C "$repo" remote | head -n 1)
+            explain 'This branch was never pushed, so git does not know where it goes. Run this once.' "$g push -u $remote $(printf '%q' "$branch")"
+        elif said 'permission denied|could not read (username|password)|authentication failed|terminal prompts disabled|host key verification failed'; then
+            explain 'The remote did not accept your sign-in. Push once in a terminal, where git can ask you.' "$g push"
+        elif said 'could not resolve host|could not connect|failed to connect|connection (timed out|refused)|network is unreachable'; then
+            explain 'The remote could not be reached. Check your connection, then push again.' "$g push"
+        fi
+        exit "$rc"
         ;;
 esac
