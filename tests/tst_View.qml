@@ -882,10 +882,10 @@ Item {
             core.selectedGenNum = 661;
             const row = findChild(app, "generationList").itemAtIndex(0);
             verify(findChild(row, "detailsLoading-661").visible);
-            verify(!findChild(row, "packageSearch").visible, "Not an empty list while loading");
+            verify(!findChild(row, "packageSearch"), "Not an empty list while loading");
             core.isLoadingDetails = false;
             verify(!findChild(row, "detailsLoading-661").visible);
-            verify(findChild(row, "packageSearch").visible);
+            tryVerify(() => findChild(row, "packageSearch") && findChild(row, "packageSearch").visible);
         }
         function test_hovered_tab_draws_no_box() {
             const tab = findChild(app, "tab-tools");

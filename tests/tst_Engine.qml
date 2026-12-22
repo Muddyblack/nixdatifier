@@ -78,6 +78,7 @@ Item {
             core.isLoadingPairDiff = false;
             core.isLoadingDetails = false;
             core.isDryRunning = false;
+            core.previewingAhead = false;
             core.dryRunCache = {};
             core.flakeUpdates = [];
             core.detailsCache = {};
@@ -739,6 +740,65 @@ Item {
             compare(core.toasts.length, 0);
             compare(core.nextPrefetch(), -1, "A failure is not retried in a loop");
             core.prefetchTried = {};
+        }
+        function test_preview_ahead_is_silent_until_asked_for() {
+            const second = Object.assign(fixtureInput(), {
+                input: "other",
+                overrideRef: "github:o/other/def"
+            });
+            core.previewTried = {};
+            core.flakeUpdates = [fixtureInput(), second];
+            core.previewAhead();
+            compare(jobs.length, 1);
+            verify(jobs[0].cmd.indexOf("/run' ahead -- ") > 0);
+            jobs[0].callback("", "", "", 75);
+            compare(core.dryRunCache.nixpkgs, undefined, "Declined: nothing to show");
+            compare(core.nextPreviewAhead().input, "other", "and not tried again");
+            core.previewAhead();
+            compare(jobs.length, 2);
+            updates.togglePreview(second);
+            compare(jobs.length, 2, "Joins the run that is under way");
+            jobs[1].callback("", "", "", 75);
+            compare(jobs.length, 3, "Asked for: it runs regardless");
+            verify(jobs[2].cmd.indexOf("ahead") < 0);
+            jobs[2].callback("", "SUMMARY\t1\t1\t0\t1\nfetch\tapp\t1\t2", "", 0);
+            compare(core.dryRunCache.other.status, "ok");
+            compare(core.nextPreviewAhead(), null);
+            core.previewTried = {};
+        }
+        function test_a_click_never_waits_behind_a_preview_ahead() {
+            const second = Object.assign(fixtureInput(), {
+                input: "other",
+                overrideRef: "github:o/other/def"
+            });
+            core.previewTried = {};
+            core.flakeUpdates = [fixtureInput(), second];
+            const work = core.activeJobs;
+            core.previewAhead();
+            verify(!core.isDryRunning);
+            compare(core.activeJobs, work, "Not shown as work");
+            updates.togglePreview(second);
+            compare(jobs.length, 2, "Starts at once");
+            verify(!core.dryRunCache.other.queued);
+            jobs[0].callback("", "OK: already up to date", "", 0);
+            verify(core.isDryRunning, "The clicked one is still running");
+            jobs[1].callback("", "OK: already up to date", "", 0);
+            verify(!core.isDryRunning);
+            compare(core.dryRunCache.other.status, "ok");
+            core.previewTried = {};
+        }
+        function test_preview_ahead_looks_up_extras_only_when_opened() {
+            core.previewTried = {};
+            const input = fixtureInput();
+            core.flakeUpdates = [input];
+            core.previewAhead();
+            jobs[0].callback("", "SUMMARY\t1\t1\t0\t1\nfetch\tapp\t1\t2", "", 0);
+            compare(core.dryRunCache.nixpkgs.packages.length, 1);
+            compare(jobs.length, 1);
+            updates.togglePreview(input);
+            verify(jobs.length > 1, "Homepages are looked up once it is open");
+            verify(!jobs.slice(1).some(j => j.cmd.indexOf("dry-run-preview") >= 0));
+            core.previewTried = {};
         }
         function test_previews_wait_for_each_other() {
             const second = Object.assign(fixtureInput(), {

@@ -529,25 +529,31 @@ Item {
                     onEditingFinished: if (genDelegate.kept && text.trim() !== saved)
                         genDelegate.keepRequested(genDelegate.gen.number, true, text.trim())
                 }
-                PackageList {
-                    // An empty list would claim that nothing changed.
-                    visible: !genDelegate.awaitingDetails
-                    storePathCache: genDelegate.storePathCache
-                    whyCache: genDelegate.whyCache
-                    onStorePathRequested: pkg => genDelegate.storePathRequested(pkg)
-                    onWhyRequested: (pkg, all) => genDelegate.whyRequested(pkg, all)
+                // The panel opens at once, its list fills in over the next frames.
+                Loader {
                     Layout.fillWidth: true
-                    packages: genDelegate.details.diff || []
-                    iconCache: genDelegate.iconCache
-                    metaCache: genDelegate.metaCache
-                    showPackageIcons: genDelegate.showPackageIcons
-                    enableGlow: genDelegate.enableGlow
-                    filterEnabled: genDelegate.diffFilterEnabled
-                    textColor: genDelegate.textColor
-                    accentColor: genDelegate.accentColor
-                    fs: genDelegate.fs
-                    viewMode: genDelegate.diffViewMode
-                    onCopyToClipboard: text => genDelegate.copyToClipboard(text)
+                    Layout.preferredHeight: status === Loader.Ready ? implicitHeight : 120 * genDelegate.fs
+                    asynchronous: true
+                    // An empty list would claim that nothing changed.
+                    active: !genDelegate.awaitingDetails
+                    visible: active
+                    sourceComponent: PackageList {
+                        storePathCache: genDelegate.storePathCache
+                        whyCache: genDelegate.whyCache
+                        onStorePathRequested: pkg => genDelegate.storePathRequested(pkg)
+                        onWhyRequested: (pkg, all) => genDelegate.whyRequested(pkg, all)
+                        packages: genDelegate.details.diff || []
+                        iconCache: genDelegate.iconCache
+                        metaCache: genDelegate.metaCache
+                        showPackageIcons: genDelegate.showPackageIcons
+                        enableGlow: genDelegate.enableGlow
+                        filterEnabled: genDelegate.diffFilterEnabled
+                        textColor: genDelegate.textColor
+                        accentColor: genDelegate.accentColor
+                        fs: genDelegate.fs
+                        viewMode: genDelegate.diffViewMode
+                        onCopyToClipboard: text => genDelegate.copyToClipboard(text)
+                    }
                 }
                 Disclosure {
                     Layout.fillWidth: true

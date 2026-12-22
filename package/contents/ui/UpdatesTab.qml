@@ -157,7 +157,7 @@ Item {
         openPreviews = next;
         if (next[input.input])
             releaseNotesRequested(input.input, false);
-        if (next[input.input] && input.overrideRef && !dryRunCache[input.input])
+        if (next[input.input] && input.overrideRef)
             dryRunRequested(input.input, input.overrideRef);
     }
     UI.ScrollView {

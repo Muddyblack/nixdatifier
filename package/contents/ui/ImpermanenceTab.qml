@@ -977,6 +977,15 @@ Item {
         }
     }
 
+    // Holds one row of a long list. The first screenful is built at once, the
+    // rest across the following frames, so a big folder opens without a stall.
+    component RowSlot: Loader {
+        required property int index
+        asynchronous: index >= 12
+        Layout.fillWidth: true
+        Layout.preferredHeight: status === Loader.Ready ? implicitHeight : 46 * tab.fs
+    }
+
     // Quiet surface that holds a list of rows; no outline.
     component ListSurface: Rectangle {
         default property alias rows: surfaceColumn.data
@@ -1448,20 +1457,22 @@ Item {
                     visible: tab.visibleRows.length > 0
                     Repeater {
                         model: tab.visibleRows
-                        EntryRow {
+                        RowSlot {
+                            id: keptSlot
                             required property var modelData
-                            required property int index
-                            path: modelData.path || modelData.source || ""
-                            location: modelData.target
-                            first: index === 0
-                            glyph: modelData.kind === "d" ? "ic_folder" : "ic_outline_box"
-                            glyphColor: modelData.kind === "d" ? tab.accentColor : tab.tertiary
-                            title: modelData.title
-                            subtitle: modelData.shown + (tab.sizesOk && modelData.newest > 0 ? " · " + qsTr("changed %1").arg(tab.ago(modelData.newest)) : "")
-                            sizeText: tab.sizesOk ? tab.sizeLabel(modelData.size, modelData.status) : "…"
-                            clickable: modelData.kind === "d"
-                            canDelete: false
-                            onActivated: tab.openFolder(modelData.source, modelData.title)
+                            sourceComponent: EntryRow {
+                                path: keptSlot.modelData.path || keptSlot.modelData.source || ""
+                                location: keptSlot.modelData.target
+                                first: keptSlot.index === 0
+                                glyph: keptSlot.modelData.kind === "d" ? "ic_folder" : "ic_outline_box"
+                                glyphColor: keptSlot.modelData.kind === "d" ? tab.accentColor : tab.tertiary
+                                title: keptSlot.modelData.title
+                                subtitle: keptSlot.modelData.shown + (tab.sizesOk && keptSlot.modelData.newest > 0 ? " · " + qsTr("changed %1").arg(tab.ago(keptSlot.modelData.newest)) : "")
+                                sizeText: tab.sizesOk ? tab.sizeLabel(keptSlot.modelData.size, keptSlot.modelData.status) : "…"
+                                clickable: keptSlot.modelData.kind === "d"
+                                canDelete: false
+                                onActivated: tab.openFolder(keptSlot.modelData.source, keptSlot.modelData.title)
+                            }
                         }
                     }
                 }
@@ -1583,31 +1594,33 @@ Item {
                     Repeater {
                         objectName: "impermanenceFolderRows"
                         model: tab.shownItems.slice(0, tab.folderLimit)
-                        EntryRow {
+                        RowSlot {
+                            id: folderSlot
                             required property var modelData
-                            required property int index
-                            objectName: "folderEntry-" + modelData.name
-                            readonly property var marker: tab.markerFor(modelData)
-                            readonly property bool deletable: !tab.isBound(modelData)
-                            path: modelData.path || modelData.source || ""
-                            first: index === 0
-                            glyph: modelData.kind === "d" ? "ic_folder" : "ic_outline_box"
-                            glyphColor: marker.tone === UI.Theme.negative ? UI.Theme.negative : modelData.kind === "d" ? tab.accentColor : tab.tertiary
-                            title: modelData.label
-                            subtitle: tab.describeItem(modelData)
-                            sizeText: tab.bytes(modelData.size)
-                            tagText: marker.text
-                            tagTone: marker.tone
-                            clickable: modelData.kind === "d"
-                            checkable: deletable
-                            selected: tab.isSelected(modelData.path)
-                            canDelete: deletable
-                            confirming: tab.pendingPath === modelData.path
-                            onActivated: tab.enter(modelData.path)
-                            onToggled: tab.toggleSelected(modelData, "item")
-                            onDeleteAsked: tab.pendingPath = modelData.path
-                            onDeleteCancelled: tab.pendingPath = ""
-                            onDeleteConfirmed: tab.removeOne(modelData.path, modelData.name)
+                            sourceComponent: EntryRow {
+                                objectName: "folderEntry-" + folderSlot.modelData.name
+                                readonly property var marker: tab.markerFor(folderSlot.modelData)
+                                readonly property bool deletable: !tab.isBound(folderSlot.modelData)
+                                path: folderSlot.modelData.path || folderSlot.modelData.source || ""
+                                first: folderSlot.index === 0
+                                glyph: folderSlot.modelData.kind === "d" ? "ic_folder" : "ic_outline_box"
+                                glyphColor: marker.tone === UI.Theme.negative ? UI.Theme.negative : folderSlot.modelData.kind === "d" ? tab.accentColor : tab.tertiary
+                                title: folderSlot.modelData.label
+                                subtitle: tab.describeItem(folderSlot.modelData)
+                                sizeText: tab.bytes(folderSlot.modelData.size)
+                                tagText: marker.text
+                                tagTone: marker.tone
+                                clickable: folderSlot.modelData.kind === "d"
+                                checkable: deletable
+                                selected: tab.isSelected(folderSlot.modelData.path)
+                                canDelete: deletable
+                                confirming: tab.pendingPath === folderSlot.modelData.path
+                                onActivated: tab.enter(folderSlot.modelData.path)
+                                onToggled: tab.toggleSelected(folderSlot.modelData, "item")
+                                onDeleteAsked: tab.pendingPath = folderSlot.modelData.path
+                                onDeleteCancelled: tab.pendingPath = ""
+                                onDeleteConfirmed: tab.removeOne(folderSlot.modelData.path, folderSlot.modelData.name)
+                            }
                         }
                     }
                 }

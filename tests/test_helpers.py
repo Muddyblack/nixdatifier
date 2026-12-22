@@ -645,6 +645,26 @@ printf 403
         self.assertEqual(result.returncode, 37, result.stderr)
         self.assertEqual((work / "actual-dir").read_text().strip(), str(work))
 
+    def test_work_ahead_needs_memory_and_mains_power(self):
+        memory = self.root / "meminfo"
+        battery = self.root / "power" / "BAT0"
+        battery.mkdir(parents=True)
+        env = {"NIXDATIFIER_MEMINFO": str(memory), "NIXDATIFIER_POWER": str(battery.parent)}
+
+        def ahead():
+            return self.run_helper("run", "ahead", "--", "bash", "-c", "ps -o ni= -p $$; exit 3", env=env)
+
+        memory.write_text("MemAvailable:   20000000 kB\n")
+        (battery / "status").write_text("Charging\n")
+        result = ahead()
+        self.assertEqual((result.returncode, result.stdout.strip()), (3, "19"), result.stderr)
+        (battery / "status").write_text("Discharging\n")
+        self.assertEqual(ahead().returncode, 75)
+        (battery / "scope").write_text("Device\n")  # a wireless mouse
+        self.assertEqual(ahead().returncode, 3)
+        memory.write_text("MemAvailable:   3000000 kB\n")
+        self.assertEqual(ahead().returncode, 75)
+
     def test_dry_preview_never_writes_lockfile(self):
         args = self.root / "nix-args"
         self.script(self.bin / "nix-store", "exit 0\n")
