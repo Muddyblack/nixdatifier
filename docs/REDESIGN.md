@@ -31,8 +31,8 @@ Push, Commands and every tool page share `components/PageHeader.qml`. Text has t
 levels (`textColor`, `Theme.muted`, `Theme.faint`), surfaces use `Theme.card` and
 `Theme.line`, and nothing is drawn below 10 px at the default font scale.
 
-Pages other than Generations are built when first opened (`shared/LazyPage.qml`) and
-kept. Icons are tinted once when they load. The timeline marker makes one trip and then
+Pages other than Generations are built in the background once the popup is on screen, or
+at once when opened earlier (`shared/LazyPage.qml`), and kept. Icons are tinted once when they load. The timeline marker makes one trip and then
 rests for six seconds, so an open window is mostly idle. A see-through or light window
 raises the contrast of the second and third text level (`Theme.translucent`, `Theme.onLight`).
 

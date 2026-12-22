@@ -258,7 +258,6 @@ Item {
             cfg.customCommands = "[]";
             const launcher = findChild(app, "commandsButton");
             const main = findChild(app, "mainPage");
-            verify(!findChild(app, "commandsView"), "A page nobody opened is not built");
             mouseClick(launcher);
             const view = findChild(app, "commandsView");
             tryCompare(view, "visible", true);
@@ -962,6 +961,12 @@ Item {
             view.setSelected("nixpkgs", true);
             compare(button.text, "Update 1 selected");
             view.selected = ({});
+        }
+        function test_pages_are_ready_before_the_first_click() {
+            tryCompare(app, "warmed", 15);
+            tryVerify(() => findChild(app, "updatesView") && findChild(app, "searchTab") && findChild(app, "commandsView"));
+            verify(!findChild(app, "searchTab").visible, "Built, not shown");
+            compare(core.activeViewMode, "timeline");
         }
         function test_push_page_offers_the_pull() {
             cfg.configRepoPath = "/home/u/nixos-config";

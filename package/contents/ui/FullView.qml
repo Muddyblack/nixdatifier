@@ -405,6 +405,15 @@ Pane {
         return m ? Qt.formatDateTime(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])), "d MMM, hh:mm") : lastActivationTime;
     }
     clip: true
+    // Pages built ahead of the first click, one after the other, once the popup
+    // is on screen: opening it stays fast and so does every tab.
+    property int warmed: 0
+    Timer {
+        interval: fullView.warmed === 0 ? 350 : 90
+        repeat: true
+        running: fullView.uiActive && fullView.visible && fullView.warmed < 15
+        onTriggered: fullView.warmed++
+    }
     Binding {
         target: UI.Theme
         property: "translucent"
@@ -801,6 +810,7 @@ Pane {
             UI.LazyPage {
                 anchors.fill: parent
                 wanted: fullView.activeViewMode === "updates"
+                preload: fullView.warmed >= 1
                 sourceComponent: UpdatesTab {
                     enableGlow: fullView.enableGlow
                     objectName: "updatesView"
@@ -890,6 +900,7 @@ Pane {
                 anchors.fill: parent
                 anchors.rightMargin: 12
                 wanted: fullView.activeViewMode === "impermanence"
+                preload: fullView.warmed >= 3 && fullView.impermanence.detected
                 sourceComponent: ImpermanenceTab {
                     activeViewMode: fullView.activeViewMode
                     accentColor: fullView.accentColor
@@ -924,6 +935,7 @@ Pane {
             UI.LazyPage {
                 anchors.fill: parent
                 wanted: fullView.activeViewMode === "tools"
+                preload: fullView.warmed >= 2
                 sourceComponent: UI.ScrollView {
                     id: toolsScroll
                     objectName: "toolsView"
@@ -1360,6 +1372,7 @@ Pane {
         id: rebuildView
         anchors.fill: parent
         wanted: fullView.rebuildOpen
+        preload: fullView.warmed >= 5
         sourceComponent: RebuildView {
             objectName: "rebuildView"
             plan: fullView.rebuildPlan
@@ -1400,6 +1413,7 @@ Pane {
         id: pushView
         anchors.fill: parent
         wanted: fullView.pushOpen
+        preload: fullView.warmed >= 6
         sourceComponent: PushView {
             objectName: "pushView"
             repo: fullView.configRepo
@@ -1427,6 +1441,7 @@ Pane {
         id: commandsView
         anchors.fill: parent
         wanted: fullView.commandsOpen
+        preload: fullView.warmed >= 13
         sourceComponent: CommandsView {
             objectName: "commandsView"
             commands: fullView.customCommands
@@ -1482,6 +1497,7 @@ Pane {
                 UI.LazyPage {
                     anchors.fill: parent
                     wanted: fullView.activeViewMode === "devenv"
+                    preload: fullView.warmed >= 11
                     sourceComponent: DevEnvTab {
                         activeViewMode: fullView.activeViewMode
                         accentColor: fullView.accentColor
@@ -1507,6 +1523,7 @@ Pane {
                 UI.LazyPage {
                     anchors.fill: parent
                     wanted: fullView.activeViewMode === "health"
+                    preload: fullView.warmed >= 8
                     sourceComponent: HealthTab {
                         activeViewMode: fullView.activeViewMode
                         accentColor: fullView.accentColor
@@ -1527,6 +1544,7 @@ Pane {
                 UI.LazyPage {
                     anchors.fill: parent
                     wanted: fullView.activeViewMode === "secrets"
+                    preload: fullView.warmed >= 12
                     sourceComponent: SecretsTab {
                         activeViewMode: fullView.activeViewMode
                         textColor: fullView.textColor
@@ -1538,6 +1556,7 @@ Pane {
                 UI.LazyPage {
                     anchors.fill: parent
                     wanted: fullView.activeViewMode === "search"
+                    preload: fullView.warmed >= 7
                     sourceComponent: SearchTab {
                         objectName: "searchTab"
                         activeViewMode: fullView.activeViewMode
@@ -1553,6 +1572,7 @@ Pane {
                 UI.LazyPage {
                     anchors.fill: parent
                     wanted: fullView.activeViewMode === "hash"
+                    preload: fullView.warmed >= 14
                     sourceComponent: HashTab {
                         activeViewMode: fullView.activeViewMode
                         accentColor: fullView.accentColor
@@ -1568,6 +1588,7 @@ Pane {
                 UI.LazyPage {
                     anchors.fill: parent
                     wanted: fullView.activeViewMode === "history"
+                    preload: fullView.warmed >= 9
                     sourceComponent: HistoryTab {
                         activeViewMode: fullView.activeViewMode
                         accentColor: fullView.accentColor
@@ -1583,6 +1604,7 @@ Pane {
                 UI.LazyPage {
                     anchors.fill: parent
                     wanted: fullView.activeViewMode === "profile"
+                    preload: fullView.warmed >= 10
                     sourceComponent: ProfileTab {
                         activeViewMode: fullView.activeViewMode
                         accentColor: fullView.accentColor
@@ -1601,6 +1623,7 @@ Pane {
                 UI.LazyPage {
                     anchors.fill: parent
                     wanted: fullView.activeViewMode === "storeusage"
+                    preload: fullView.warmed >= 15
                     sourceComponent: StoreUsageTab {
                         activeViewMode: fullView.activeViewMode
                         accentColor: fullView.accentColor
