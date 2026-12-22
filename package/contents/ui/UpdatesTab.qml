@@ -7,6 +7,7 @@ import "components"
 Item {
     id: root
     property bool enableGlow: true
+    property bool enableMotion: true
     property var storePathCache: ({})
     property var whyCache: ({})
     signal storePathRequested(var pkg)
@@ -151,8 +152,6 @@ Item {
         selected = next;
     }
     function togglePreview(input) {
-        if (!openPreviews[input.input] && !dryRunCache[input.input] && isDryRunning)
-            return;
         const next = Object.assign({}, openPreviews);
         next[input.input] = !next[input.input];
         openPreviews = next;
@@ -259,10 +258,10 @@ Item {
                     readonly property bool updating: root.updatingInputs.indexOf(modelData.input) >= 0
                     Layout.fillWidth: true
                     Layout.bottomMargin: 6
-                    implicitHeight: detailWindow.visible ? 58 : contents.implicitHeight + 16
-                    UI.DetailWindow {
+                    implicitHeight: detailWindow.opened ? 58 : contents.implicitHeight + 16
+                    UI.LazyWindow {
                         id: detailWindow
-                        objectName: "updateWindow-" + card.modelData.input
+                        windowName: "updateWindow-" + card.modelData.input
                         title: qsTr("Update: %1 — Nixdatifier").arg(card.modelData.input)
                         detailItem: cardSurface
                     }
@@ -407,197 +406,205 @@ Item {
                                     }
                                 }
                             }
-                            ColumnLayout {
+                            // Built while open only, so a list of closed cards stays light.
+                            Loader {
                                 Layout.fillWidth: true
-                                Layout.topMargin: visible ? 10 : 0
-                                visible: card.opened
-                                spacing: 10
-                                Flow {
-                                    Layout.fillWidth: true
-                                    spacing: 4
-                                    UI.ActionButton {
-                                        objectName: "source-" + card.modelData.input
-                                        text: qsTr("Source")
-                                        glyph: "go-up-right"
-                                        flatStyle: true
-                                        font.pixelSize: 11 * root.fs
-                                        tip: qsTr("Open source repository")
-                                        enabled: /^https?:\/\//i.test(card.modelData.url || "")
-                                        onClicked: Qt.openUrlExternally(card.modelData.url)
-                                    }
-                                    UI.ActionButton {
-                                        objectName: "openUpdate-" + card.modelData.input
-                                        visible: !detailWindow.visible
-                                        text: qsTr("Larger window")
-                                        glyph: Qt.resolvedUrl("assets/ic_outline_box.svg")
-                                        flatStyle: true
-                                        font.pixelSize: 11 * root.fs
-                                        tip: qsTr("Open in larger window")
-                                        onClicked: detailWindow.open()
-                                    }
-                                    UI.ActionButton {
-                                        objectName: "ignore-" + card.modelData.input
-                                        text: qsTr("Stop checking")
-                                        glyph: "view-hidden"
-                                        flatStyle: true
-                                        font.pixelSize: 11 * root.fs
-                                        tip: qsTr("Stop checking %1").arg(card.modelData.input)
-                                        onClicked: root.ignoreInputRequested(card.modelData.input)
-                                    }
-                                }
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    implicitHeight: 1
-                                    color: "#08ffffff"
-                                }
-                                ReleaseNotes {
-                                    objectName: "notes-" + card.modelData.input
-                                    visible: !!entry
-                                    Layout.fillWidth: true
-                                    entry: root.releaseNotesCache[card.modelData.input] || null
-                                    fs: root.fs
-                                    textColor: root.textColor
-                                    accentColor: root.accentColor
-                                    onRetryRequested: root.releaseNotesRequested(card.modelData.input, true)
-                                }
-                                Rectangle {
-                                    visible: !!root.releaseNotesCache[card.modelData.input]
-                                    Layout.fillWidth: true
-                                    implicitHeight: 1
-                                    color: "#08ffffff"
-                                }
-                                Text {
-                                    visible: !!card.entry && card.entry.status === "loading"
-                                    text: qsTr("Evaluating package changes…")
-                                    color: root.accentColor
-                                    font.pixelSize: 11 * root.fs
-                                }
-                                Notice {
-                                    objectName: "localBuilds-" + card.modelData.input
-                                    visible: card.localBuilds || card.largeDownload
-                                    Layout.fillWidth: true
-                                    emphasis: true
-                                    glyph: "ic_warning"
-                                    tone: UI.Theme.changed
-                                    fs: root.fs
-                                    text: !card.summary ? "" : [!card.localBuilds ? "" : card.summary.toBuild === 1 ? qsTr("1 derivation must be built locally: the binary cache has no build for it yet, so this update can take a while.") : qsTr("%1 derivations must be built locally: the binary cache has no build for them yet, so this update can take a while. Packages marked “build” are among them.").arg(card.summary.toBuild), !card.largeDownload ? "" : qsTr("Large download: %1, above your %2 warning threshold.").arg(UI.Theme.formatBytes(card.summary.downloadBytes)).arg(UI.Theme.formatBytes(root.previewWarnMiB * 1048576))].filter(t => t !== "").join("\n")
-                                }
-                                ColumnLayout {
-                                    objectName: "cveDelta-" + card.modelData.input
-                                    Layout.fillWidth: true
-                                    visible: root.cveAvailable && !!card.summary && !!card.entry.toplevel
-                                    spacing: 7
-                                    Text {
-                                        visible: !!card.cveDelta && card.cveDelta.status === "loading"
+                                Layout.topMargin: active ? 10 : 0
+                                active: card.opened
+                                visible: active
+                                sourceComponent: ColumnLayout {
+                                    spacing: 10
+                                    Flow {
                                         Layout.fillWidth: true
-                                        text: root.cveStatus && root.cveStatus.scanned ? qsTr("Comparing known vulnerabilities (CVEs)…") : qsTr("Scanning the running system for known vulnerabilities first. The first scan downloads the NVD database, which takes a few minutes…")
-                                        color: root.accentColor
-                                        font.pixelSize: 11 * root.fs
-                                        wrapMode: Text.Wrap
+                                        spacing: 4
+                                        UI.ActionButton {
+                                            objectName: "source-" + card.modelData.input
+                                            text: qsTr("Source")
+                                            glyph: "go-up-right"
+                                            flatStyle: true
+                                            font.pixelSize: 11 * root.fs
+                                            tip: qsTr("Open source repository")
+                                            enabled: /^https?:\/\//i.test(card.modelData.url || "")
+                                            onClicked: Qt.openUrlExternally(card.modelData.url)
+                                        }
+                                        UI.ActionButton {
+                                            objectName: "openUpdate-" + card.modelData.input
+                                            visible: !detailWindow.opened
+                                            text: qsTr("Larger window")
+                                            glyph: Qt.resolvedUrl("assets/ic_outline_box.svg")
+                                            flatStyle: true
+                                            font.pixelSize: 11 * root.fs
+                                            tip: qsTr("Open in larger window")
+                                            onClicked: detailWindow.open()
+                                        }
+                                        UI.ActionButton {
+                                            objectName: "ignore-" + card.modelData.input
+                                            text: qsTr("Stop checking")
+                                            glyph: "view-hidden"
+                                            flatStyle: true
+                                            font.pixelSize: 11 * root.fs
+                                            tip: qsTr("Stop checking %1").arg(card.modelData.input)
+                                            onClicked: root.ignoreInputRequested(card.modelData.input)
+                                        }
+                                    }
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 1
+                                        color: "#08ffffff"
+                                    }
+                                    ReleaseNotes {
+                                        objectName: "notes-" + card.modelData.input
+                                        visible: !!entry
+                                        Layout.fillWidth: true
+                                        entry: root.releaseNotesCache[card.modelData.input] || null
+                                        enableMotion: root.enableMotion && root.uiActive
+                                        fs: root.fs
+                                        textColor: root.textColor
+                                        accentColor: root.accentColor
+                                        onRetryRequested: root.releaseNotesRequested(card.modelData.input, true)
+                                    }
+                                    Rectangle {
+                                        visible: !!root.releaseNotesCache[card.modelData.input]
+                                        Layout.fillWidth: true
+                                        implicitHeight: 1
+                                        color: "#08ffffff"
+                                    }
+                                    UI.Loading {
+                                        objectName: "previewLoading-" + card.modelData.input
+                                        visible: !!card.entry && card.entry.status === "loading"
+                                        Layout.fillWidth: true
+                                        text: card.entry && card.entry.queued ? qsTr("Waiting for the preview before this one…") : qsTr("Evaluating package changes…")
+                                        accent: root.accentColor
+                                        motion: root.enableMotion && root.uiActive
+                                        fs: root.fs
                                     }
                                     Notice {
-                                        objectName: "cveDeltaSummary-" + card.modelData.input
+                                        objectName: "localBuilds-" + card.modelData.input
+                                        visible: card.localBuilds || card.largeDownload
                                         Layout.fillWidth: true
-                                        visible: card.cveDeltaOk
-                                        emphasis: card.cveDeltaOk && card.cveDelta.introduced.length > 0
-                                        glyph: card.cveDeltaOk && card.cveDelta.introduced.length > 0 ? "ic_warning" : card.cveDeltaOk && card.cveDelta.fixed.length > 0 ? "ic_check" : "ic_info"
-                                        tone: card.cveDeltaOk && card.cveDelta.introduced.length > 0 ? UI.Theme.changed : card.cveDeltaOk && card.cveDelta.fixed.length > 0 ? UI.Theme.positive : UI.Theme.faint
+                                        emphasis: true
+                                        glyph: "ic_warning"
+                                        tone: UI.Theme.changed
                                         fs: root.fs
-                                        text: card.cveDeltaOk ? root.cveDeltaText(card.cveDelta) : ""
+                                        text: !card.summary ? "" : [!card.localBuilds ? "" : card.summary.toBuild === 1 ? qsTr("1 derivation must be built locally: the binary cache has no build for it yet, so this update can take a while.") : qsTr("%1 derivations must be built locally: the binary cache has no build for them yet, so this update can take a while. Packages marked “build” are among them.").arg(card.summary.toBuild), !card.largeDownload ? "" : qsTr("Large download: %1, above your %2 warning threshold.").arg(UI.Theme.formatBytes(card.summary.downloadBytes)).arg(UI.Theme.formatBytes(root.previewWarnMiB * 1048576))].filter(t => t !== "").join("\n")
+                                    }
+                                    ColumnLayout {
+                                        objectName: "cveDelta-" + card.modelData.input
+                                        Layout.fillWidth: true
+                                        visible: root.cveAvailable && !!card.summary && !!card.entry.toplevel
+                                        spacing: 7
+                                        Text {
+                                            visible: !!card.cveDelta && card.cveDelta.status === "loading"
+                                            Layout.fillWidth: true
+                                            text: root.cveStatus && root.cveStatus.scanned ? qsTr("Comparing known vulnerabilities (CVEs)…") : qsTr("Scanning the running system for known vulnerabilities first. The first scan downloads the NVD database, which takes a few minutes…")
+                                            color: root.accentColor
+                                            font.pixelSize: 11 * root.fs
+                                            wrapMode: Text.Wrap
+                                        }
+                                        Notice {
+                                            objectName: "cveDeltaSummary-" + card.modelData.input
+                                            Layout.fillWidth: true
+                                            visible: card.cveDeltaOk
+                                            emphasis: card.cveDeltaOk && card.cveDelta.introduced.length > 0
+                                            glyph: card.cveDeltaOk && card.cveDelta.introduced.length > 0 ? "ic_warning" : card.cveDeltaOk && card.cveDelta.fixed.length > 0 ? "ic_check" : "ic_info"
+                                            tone: card.cveDeltaOk && card.cveDelta.introduced.length > 0 ? UI.Theme.changed : card.cveDeltaOk && card.cveDelta.fixed.length > 0 ? UI.Theme.positive : UI.Theme.faint
+                                            fs: root.fs
+                                            text: card.cveDeltaOk ? root.cveDeltaText(card.cveDelta) : ""
+                                        }
+                                        Text {
+                                            visible: card.cveDeltaOk && card.cveDelta.fixed.length > 0
+                                            text: qsTr("Fixed")
+                                            color: UI.Theme.positive
+                                            font.pixelSize: 10 * root.fs
+                                        }
+                                        CveList {
+                                            Layout.fillWidth: true
+                                            visible: card.cveDeltaOk && card.cveDelta.fixed.length > 0
+                                            packages: card.cveDeltaOk ? root.cveDeltaPackages(card.cveDelta.fixed) : []
+                                            resolved: true
+                                            limit: 5
+                                            fs: root.fs
+                                            textColor: root.textColor
+                                        }
+                                        Text {
+                                            visible: card.cveDeltaOk && card.cveDelta.introduced.length > 0
+                                            text: qsTr("Introduced")
+                                            color: UI.Theme.changed
+                                            font.pixelSize: 10 * root.fs
+                                        }
+                                        CveList {
+                                            Layout.fillWidth: true
+                                            visible: card.cveDeltaOk && card.cveDelta.introduced.length > 0
+                                            packages: card.cveDeltaOk ? root.cveDeltaPackages(card.cveDelta.introduced) : []
+                                            limit: 5
+                                            fs: root.fs
+                                            textColor: root.textColor
+                                        }
+                                        Text {
+                                            visible: !!card.cveDelta && card.cveDelta.status === "error"
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.Wrap
+                                            text: card.cveDelta && card.cveDelta.errorMsg ? card.cveDelta.errorMsg : ""
+                                            color: UI.Theme.negative
+                                            font.pixelSize: 11 * root.fs
+                                        }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            visible: !card.cveDelta || card.cveDelta.status === "error"
+                                            spacing: 8
+                                            UI.ActionButton {
+                                                objectName: "cveCompare-" + card.modelData.input
+                                                text: card.cveDelta ? qsTr("Try again") : qsTr("Compare known vulnerabilities")
+                                                enabled: !root.isScanningCve
+                                                onClicked: root.cveDeltaRequested(card.modelData.input)
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                visible: !card.cveDelta
+                                                text: qsTr("Scans the running system with vulnix first; the first scan downloads the NVD database (a few minutes).")
+                                                color: UI.Theme.muted
+                                                font.pixelSize: 10 * root.fs
+                                                wrapMode: Text.Wrap
+                                            }
+                                        }
+                                    }
+                                    UI.ActionButton {
+                                        visible: !card.entry && !!card.modelData.overrideRef
+                                        text: qsTr("Preview changes")
+                                        enabled: !root.isDryRunning
+                                        onClicked: root.dryRunRequested(card.modelData.input, card.modelData.overrideRef)
                                     }
                                     Text {
-                                        visible: card.cveDeltaOk && card.cveDelta.fixed.length > 0
-                                        text: qsTr("Fixed")
-                                        color: UI.Theme.positive
-                                        font.pixelSize: 10 * root.fs
-                                    }
-                                    CveList {
+                                        visible: !!card.entry && card.entry.status === "error"
                                         Layout.fillWidth: true
-                                        visible: card.cveDeltaOk && card.cveDelta.fixed.length > 0
-                                        packages: card.cveDeltaOk ? root.cveDeltaPackages(card.cveDelta.fixed) : []
-                                        resolved: true
-                                        limit: 5
-                                        fs: root.fs
-                                        textColor: root.textColor
-                                    }
-                                    Text {
-                                        visible: card.cveDeltaOk && card.cveDelta.introduced.length > 0
-                                        text: qsTr("Introduced")
-                                        color: UI.Theme.changed
-                                        font.pixelSize: 10 * root.fs
-                                    }
-                                    CveList {
-                                        Layout.fillWidth: true
-                                        visible: card.cveDeltaOk && card.cveDelta.introduced.length > 0
-                                        packages: card.cveDeltaOk ? root.cveDeltaPackages(card.cveDelta.introduced) : []
-                                        limit: 5
-                                        fs: root.fs
-                                        textColor: root.textColor
-                                    }
-                                    Text {
-                                        visible: !!card.cveDelta && card.cveDelta.status === "error"
-                                        Layout.fillWidth: true
-                                        wrapMode: Text.Wrap
-                                        text: card.cveDelta && card.cveDelta.errorMsg ? card.cveDelta.errorMsg : ""
+                                        wrapMode: Text.WrapAnywhere
+                                        text: card.entry ? card.entry.errorMsg || "" : ""
                                         color: UI.Theme.negative
                                         font.pixelSize: 11 * root.fs
                                     }
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        visible: !card.cveDelta || card.cveDelta.status === "error"
-                                        spacing: 8
-                                        UI.ActionButton {
-                                            objectName: "cveCompare-" + card.modelData.input
-                                            text: card.cveDelta ? qsTr("Try again") : qsTr("Compare known vulnerabilities")
-                                            enabled: !root.isScanningCve
-                                            onClicked: root.cveDeltaRequested(card.modelData.input)
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            visible: !card.cveDelta
-                                            text: qsTr("Scans the running system with vulnix first; the first scan downloads the NVD database (a few minutes).")
-                                            color: UI.Theme.muted
-                                            font.pixelSize: 10 * root.fs
-                                            wrapMode: Text.Wrap
-                                        }
+                                    UI.ActionButton {
+                                        visible: !!card.entry && card.entry.status === "error"
+                                        text: qsTr("Retry preview")
+                                        enabled: !root.isDryRunning
+                                        onClicked: root.dryRunRequested(card.modelData.input, card.modelData.overrideRef)
                                     }
-                                }
-                                UI.ActionButton {
-                                    visible: !card.entry && !!card.modelData.overrideRef
-                                    text: qsTr("Preview changes")
-                                    enabled: !root.isDryRunning
-                                    onClicked: root.dryRunRequested(card.modelData.input, card.modelData.overrideRef)
-                                }
-                                Text {
-                                    visible: !!card.entry && card.entry.status === "error"
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WrapAnywhere
-                                    text: card.entry ? card.entry.errorMsg || "" : ""
-                                    color: UI.Theme.negative
-                                    font.pixelSize: 11 * root.fs
-                                }
-                                UI.ActionButton {
-                                    visible: !!card.entry && card.entry.status === "error"
-                                    text: qsTr("Retry preview")
-                                    enabled: !root.isDryRunning
-                                    onClicked: root.dryRunRequested(card.modelData.input, card.modelData.overrideRef)
-                                }
-                                PackageList {
-                                    storePathCache: root.storePathCache
-                                    whyCache: root.whyCache
-                                    onStorePathRequested: pkg => root.storePathRequested(pkg)
-                                    onWhyRequested: (pkg, all) => root.whyRequested(pkg, all)
-                                    visible: !!card.entry && card.entry.status === "ok"
-                                    Layout.fillWidth: true
-                                    packages: card.entry ? card.entry.packages || [] : []
-                                    iconCache: root.iconCache
-                                    metaCache: root.metaCache
-                                    fs: root.fs
-                                    textColor: root.textColor
-                                    accentColor: root.accentColor
-                                    showPackageIcons: root.showPackageIcons
-                                    enableGlow: root.enableGlow
-                                    onCopyToClipboard: text => root.copyToClipboard(text)
+                                    PackageList {
+                                        storePathCache: root.storePathCache
+                                        whyCache: root.whyCache
+                                        onStorePathRequested: pkg => root.storePathRequested(pkg)
+                                        onWhyRequested: (pkg, all) => root.whyRequested(pkg, all)
+                                        visible: !!card.entry && card.entry.status === "ok"
+                                        Layout.fillWidth: true
+                                        packages: card.entry ? card.entry.packages || [] : []
+                                        iconCache: root.iconCache
+                                        metaCache: root.metaCache
+                                        fs: root.fs
+                                        textColor: root.textColor
+                                        accentColor: root.accentColor
+                                        showPackageIcons: root.showPackageIcons
+                                        enableGlow: root.enableGlow
+                                        onCopyToClipboard: text => root.copyToClipboard(text)
+                                    }
                                 }
                             }
                         }

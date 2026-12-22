@@ -58,16 +58,36 @@ PlasmoidItem {
         iconStyle: core.iconStyle
         onToggleExpanded: plasmoidRoot.expanded = !plasmoidRoot.expanded
     }
-    fullRepresentation: ApplicationView {
+    // The popup itself is an empty frame, so it opens at once; the view is built a
+    // slice per frame behind a loading line instead of blocking the whole shell.
+    fullRepresentation: Item {
         id: popupView
-        engine: core
-        // Plasma supplies the popup surface and frame, even with NoBackground hints.
-        showBg: !plasmoidRoot.inPanel && core.settings.showBg
-        textColor: plasmoidRoot.inPanel && core.settings.useSystemTextColor ? Kirigami.Theme.textColor : core.textColor
+        implicitWidth: core.settings.popupWidth || 600
+        implicitHeight: core.settings.popupHeight || 740
         Layout.minimumWidth: 380
         Layout.minimumHeight: 480
         Layout.preferredWidth: implicitWidth
         Layout.preferredHeight: implicitHeight
+        Loader {
+            id: viewLoader
+            anchors.fill: parent
+            asynchronous: true
+            visible: status === Loader.Ready
+            sourceComponent: ApplicationView {
+                engine: core
+                // Plasma supplies the popup surface and frame, even with NoBackground hints.
+                showBg: !plasmoidRoot.inPanel && core.settings.showBg
+                textColor: plasmoidRoot.inPanel && core.settings.useSystemTextColor ? Kirigami.Theme.textColor : core.textColor
+            }
+        }
+        UI.Loading {
+            anchors.centerIn: parent
+            visible: viewLoader.status === Loader.Loading
+            text: qsTr("Loading…")
+            accent: core.accentColor
+            motion: core.settings.enableMotion !== false
+            fs: core.fs
+        }
         // Wait for the host's initial layout before remembering user resizes.
         property bool rememberGeometry: false
         Timer {

@@ -2172,55 +2172,109 @@ Item {
         });
     }
 
+    function hasDetails(genNum) {
+        const entry = root.detailsCache[genNum];
+        return entry !== undefined && !entry.partial && entry.diffMode === root.diffMode;
+    }
+    // Clicked while another generation was still loading: it is next.
+    property int queuedDetails: -1
     function loadGenDetails(genNum) {
         // Coerce to a strict positive integer — genNum is then safe to splice
         // into shell paths without further escaping.
         genNum = parseInt(genNum, 10);
         if (!(genNum > 0))
             return;
-        root.loadConfigDiff(genNum);
-        if (root.detailsCache[genNum] !== undefined && !root.detailsCache[genNum].partial && root.detailsCache[genNum].diffMode === root.diffMode) {
-            root.selectedGenNum = genNum;
-            return;
-        }
-        if (root.isLoadingDetails)
-            return;
         root.selectedGenNum = genNum;
-        root.isLoadingDetails = true;
-        const requestedMode = root.diffMode;
-
-        const link = "/nix/var/nix/profiles/system-" + genNum + "-link";
-        let isBooted = false;
-        for (let i = 0; i < root.generations.length; i++) {
-            if (root.generations[i].number === genNum) {
-                isBooted = root.generations[i].booted;
-                break;
-            }
+        root.loadConfigDiff(genNum);
+        if (root.hasDetails(genNum)) {
+            root.loadDetailExtras(genNum);
+            return;
         }
-
-        let basePath;
-        if (isBooted) {
-            const prev = root.getPreviousGen(genNum);
-            basePath = prev !== null ? "/nix/var/nix/profiles/system-" + prev + "-link" : link;
-        } else if (root.diffMode === "booted") {
-            const bp = root.bootedStorePath !== "" ? root.bootedStorePath : root.activeStorePath;
-            basePath = bp !== "" ? bp : link;
+        if (root.isLoadingDetails) {
+            root.queuedDetails = genNum;
+            return;
+        }
+        root.isLoadingDetails = true;
+        root.fetchDetails(genNum, false, function (error) {
+            root.isLoadingDetails = false;
+            const next = root.queuedDetails;
+            root.queuedDetails = -1;
+            if (error)
+                root.pushToast(error, true);
+            else
+                root.loadDetailExtras(genNum);
+            if (next > 0 && next === root.selectedGenNum && root.hasGeneration(next))
+                root.loadGenDetails(next);
+        });
+    }
+    // Icons and homepages are only looked up for a generation that was opened.
+    function loadDetailExtras(genNum) {
+        const entry = root.detailsCache[genNum];
+        if (entry && Array.isArray(entry.diff)) {
+            root.loadIcons(entry.diff);
+            root.loadMeta(entry.diff);
+        }
+    }
+    // Reads what changed in a generation into detailsCache. `quiet`: ahead of a
+    // click, so it must not count as work. Calls done(errorMessage).
+    function fetchDetails(genNum, quiet, done) {
+        const requestedMode = root.diffMode;
+        const profile = n => "/nix/var/nix/profiles/system-" + n + "-link";
+        const storePathOf = n => (root.generations.find(g => g.number === n) || {}).storePath || "";
+        const link = profile(genNum);
+        const isBooted = root.generations.some(g => g.number === genNum && g.booted);
+        let basePath, baseStorePath;
+        if (!isBooted && requestedMode === "booted") {
+            baseStorePath = root.bootedStorePath || root.activeStorePath;
+            basePath = baseStorePath || link;
         } else {
             const prev = root.getPreviousGen(genNum);
-            basePath = prev !== null ? "/nix/var/nix/profiles/system-" + prev + "-link" : link;
+            basePath = prev !== null ? profile(prev) : link;
+            baseStorePath = storePathOf(prev);
         }
-
+        // Two closures never change, so their comparison is kept. The key names
+        // the store paths: a generation number can be used again.
+        const target = storePathOf(genNum);
+        const cached = !root.isRemote && target !== "" && baseStorePath !== "" ? shq(root.scriptDir + "run") + " cached " + shq("details:" + target + "|" + baseStorePath) + " 604800 -- " : "";
         const host = root.currentHost;
-        sh(root.helper("details", shq(link) + " " + shq(basePath)), function (cmd, out, err, code) {
-            root.isLoadingDetails = false;
-            if (host !== root.currentHost || !root.hasGeneration(genNum))
+        sh(cached + root.helper("details", shq(link) + " " + shq(basePath)), function (cmd, out, err, code) {
+            if (host !== root.currentHost || !root.hasGeneration(genNum)) {
+                done("");
                 return;
+            }
             if (code !== 0) {
-                root.pushToast(err || qsTr("Could not compare generation"), true);
+                done(err || qsTr("Could not compare generation"));
                 return;
             }
             root.parseDetails(genNum, out || "", basePath, requestedMode);
+            done("");
+        }, false, quiet);
+    }
+    // The newest generations are read ahead, one at a time, while the list is on
+    // screen and no action or other comparison runs: expanding one then shows its changes at once.
+    readonly property int prefetchCount: 8
+    property bool prefetchingDetails: false
+    property var prefetchTried: ({})
+    Timer {
+        interval: 250
+        repeat: true
+        running: root.autoStart && root.expanded && root.activeViewMode === "timeline" && !root.isRemote && !root.isBusy && !root.rebuildRunning && !root.isLoadingGens && !root.isLoadingDetails && !root.countingChanges && !root.prefetchingDetails && root.countsQueue.length === 0 && root.nextPrefetch() > 0
+        onTriggered: root.prefetchDetails()
+    }
+    function nextPrefetch() {
+        const g = root.generations.slice(0, root.prefetchCount).find(g => !root.hasDetails(g.number) && !root.prefetchTried[g.number + root.diffMode]);
+        return g ? g.number : -1;
+    }
+    function prefetchDetails() {
+        const genNum = root.nextPrefetch();
+        if (root.prefetchingDetails || root.isLoadingDetails || !(genNum > 0))
+            return;
+        // Tried once: a failure is reported when the generation is opened.
+        root.prefetchTried = Object.assign({}, root.prefetchTried, {
+            [genNum + root.diffMode]: true
         });
+        root.prefetchingDetails = true;
+        root.fetchDetails(genNum, true, () => root.prefetchingDetails = false);
     }
 
     function comparePair(genA, genB) {
@@ -2892,15 +2946,20 @@ Item {
             return;
         if (!overrideRef || root.flakePath === "" || !root.flakeUpdates.some(u => u.input === inputName && u.overrideRef === overrideRef))
             return;
-        if (root.isDryRunning || root.dryRunCache[inputName] && root.dryRunCache[inputName].status !== "error")
+        const known = root.dryRunCache[inputName];
+        if (known && known.status !== "error" && (!known.queued || root.isDryRunning))
             return;
 
+        // One evaluation at a time, they are heavy; the others wait their turn.
         const cache = Object.assign({}, root.dryRunCache);
         cache[inputName] = {
             status: "loading",
+            queued: root.isDryRunning,
             packages: []
         };
         root.dryRunCache = cache;
+        if (root.isDryRunning)
+            return;
         root.isDryRunning = true;
         const epoch = root.flakeEpoch;
         const revisionKey = root.flakeUpdates.find(u => u.input === inputName).revisionKey;
@@ -2909,6 +2968,8 @@ Item {
         // lock and downloading/evaluating an overridden input.
         sh("timeout --kill-after=5s 180s " + shq(root.scriptDir + "run") + " cached " + shq("preview:" + root.flakePath + ":" + root.lockFingerprint) + " 300 -- " + shq(root.scriptDir + "dry-run-preview") + " " + shq(root.flakePath) + " " + shq(inputName) + " " + shq(overrideRef) + " " + shq(root.settings.enableHostDetect ? "auto" : "single"), function (cmd, out, err, code) {
             root.isDryRunning = false;
+            // Once this result is in.
+            Qt.callLater(root.runQueuedPreview);
             if (epoch !== root.flakeEpoch || !root.flakeUpdates.some(u => u.input === inputName && u.revisionKey === revisionKey && u.overrideRef === overrideRef))
                 return;
             const text = (out || "").trim();
@@ -2981,6 +3042,12 @@ Item {
             root.loadMeta(pkgs);
             root.maybeCveDelta(inputName);
         });
+    }
+
+    function runQueuedPreview() {
+        const next = root.flakeUpdates.find(u => root.dryRunCache[u.input] && root.dryRunCache[u.input].queued);
+        if (next)
+            root.runDryPreview(next.input, next.overrideRef);
     }
 
     // What changed upstream between the locked and the latest revision: GitHub
@@ -3701,8 +3768,6 @@ Item {
             diffMode: requestedMode || root.diffMode
         };
         root.detailsCache = cache;
-        root.loadIcons(diffList);
-        root.loadMeta(diffList);
     }
 
     // `remote`: another machine's answer, which says nothing about this system.

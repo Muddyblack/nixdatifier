@@ -13,6 +13,7 @@ ColumnLayout {
     property color accentColor: UI.Theme.highlightColor
     property bool showAllCommits: false
     property int openRelease: 0
+    property bool enableMotion: true
     readonly property bool ready: !!entry && entry.status === "ok"
     readonly property var releases: ready ? entry.releases || [] : []
     readonly property var commits: ready ? entry.commits || [] : []
@@ -41,11 +42,13 @@ ColumnLayout {
             onClicked: Qt.openUrlExternally(notes.entry.compareUrl)
         }
     }
-    Text {
+    UI.Loading {
         visible: !!notes.entry && notes.entry.status === "loading"
+        Layout.fillWidth: true
         text: qsTr("Asking upstream what changed…")
-        color: notes.accentColor
-        font.pixelSize: 11 * notes.fs
+        accent: notes.accentColor
+        motion: notes.enableMotion
+        fs: notes.fs
     }
     RowLayout {
         visible: !!notes.entry && notes.entry.status === "error"

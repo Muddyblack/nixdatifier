@@ -7,6 +7,7 @@ Icon {
     property string style: "colored"
     property color accent: Theme.highlightColor
     source: Qt.resolvedUrl("../../../icon-emblem.svg")
+    background: true
     isMask: style !== "colored"
     color: style === "white" ? "white" : style === "black" ? "black" : accent
     RotationAnimation on rotation {

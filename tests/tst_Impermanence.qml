@@ -148,6 +148,8 @@ Item {
             wait(20);
             const review = findChild(tab, "reviewEntry-0-trash");
             verify(review !== null);
+            verify(!findChild(review, "entryCopy"), "Hover buttons are made when first needed");
+            review.forceActiveFocus();
             const reviewCopy = findChild(review, "entryCopy");
             reviewCopy.forceActiveFocus();
             keyClick(Qt.Key_Space);

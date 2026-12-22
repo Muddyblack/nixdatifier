@@ -87,6 +87,8 @@ Item {
             core.pendingIcons = {};
             core.pendingMeta = {};
             core.expanded = false;
+            core.selectedGenNum = -1;
+            core.queuedDetails = -1;
             core.countingChanges = false;
             core.countsQueue = [];
             core.generationCounts = {};
@@ -684,6 +686,78 @@ Item {
             core.loadGenDetails(661);
             verify(jobs.some(job => job.cmd.indexOf("/details'") >= 0));
             verify(core.isLoadingDetails);
+        }
+        function test_click_during_a_load_is_answered_next() {
+            const detailJobs = () => jobs.filter(job => job.cmd.indexOf("/details'") >= 0);
+            core.loadGenDetails(661);
+            core.loadGenDetails(660);
+            compare(core.selectedGenNum, 660, "Opens at once");
+            compare(detailJobs().length, 1);
+            detailJobs()[0].callback("", "26.05\x1ekernel\x1efoo: 1 → 2, +1.0 KiB\x1e1000", "", 0);
+            compare(detailJobs().length, 2);
+            verify(detailJobs()[1].cmd.indexOf("system-660-link") >= 0);
+            verify(core.isLoadingDetails);
+            detailJobs()[1].callback("", "26.05\x1ekernel\x1e\x1e1000", "", 0);
+            verify(!core.isLoadingDetails);
+            verify(core.hasDetails(661) && core.hasDetails(660));
+            core.loadGenDetails(661);
+            compare(detailJobs().length, 2, "Known: shown without a process");
+        }
+        function test_a_collapsed_generation_is_not_loaded_later() {
+            core.loadGenDetails(661);
+            core.loadGenDetails(660);
+            core.selectedGenNum = -1;
+            jobs.find(job => job.cmd.indexOf("/details'") >= 0).callback("", "", "failed", 1);
+            compare(jobs.filter(job => job.cmd.indexOf("/details'") >= 0).length, 1);
+            compare(core.queuedDetails, -1);
+        }
+        function test_details_are_cached_by_store_path_and_read_ahead_quietly() {
+            core.generations = [
+                {
+                    number: 661,
+                    storePath: "/nix/store/new"
+                },
+                {
+                    number: 660,
+                    storePath: "/nix/store/old"
+                }
+            ];
+            jobs = [];
+            const work = core.activeJobs;
+            core.prefetchDetails();
+            compare(jobs.length, 1);
+            verify(jobs[0].cmd.indexOf("cached 'details:/nix/store/new|/nix/store/old'") > 0);
+            compare(core.activeJobs, work, "Reading ahead is not shown as work");
+            verify(!core.isLoadingDetails);
+            compare(core.selectedGenNum, -1);
+            jobs[0].callback("", "26.05\x1ekernel\x1efoo: 1 → 2, +1.0 KiB\x1e1000", "", 0);
+            verify(core.hasDetails(661));
+            compare(jobs.length, 1, "Icons and homepages wait until it is opened");
+            core.prefetchDetails();
+            compare(jobs.length, 2);
+            jobs[1].callback("", "", "failed", 1);
+            compare(core.toasts.length, 0);
+            compare(core.nextPrefetch(), -1, "A failure is not retried in a loop");
+            core.prefetchTried = {};
+        }
+        function test_previews_wait_for_each_other() {
+            const second = Object.assign(fixtureInput(), {
+                input: "other",
+                overrideRef: "github:o/other/def"
+            });
+            core.flakeUpdates = [fixtureInput(), second];
+            updates.togglePreview(core.flakeUpdates[0]);
+            updates.togglePreview(core.flakeUpdates[1]);
+            verify(updates.openPreviews.other, "A click always opens the card");
+            compare(jobs.length, 1);
+            verify(core.dryRunCache.other.queued);
+            jobs[0].callback("", "OK: already up to date", "", 0);
+            tryCompare(jobs, "length", 2);
+            verify(!core.dryRunCache.other.queued);
+            jobs[1].callback("", "OK: already up to date", "", 0);
+            compare(core.dryRunCache.other.status, "ok");
+            wait(0);
+            compare(jobs.length, 2);
         }
         function test_collapse_preserves_preview_and_does_not_relaunch() {
             const input = fixtureInput();

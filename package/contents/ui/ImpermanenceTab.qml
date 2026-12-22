@@ -31,6 +31,7 @@ Item {
     property bool isAnalyzing: false
     property bool isRemoving: false
     property int staleDays: 180
+    property bool enableMotion: true
 
     property string lens: "folders"     // "folders" | "cleanup" | "security"
     property bool showDisks: false
@@ -719,13 +720,21 @@ Item {
         property color accent: tab.accentColor
         readonly property bool hasBox: selectable || checkable
         readonly property bool hovered: rowHover.hovered
+        // Buttons that only show on hover or focus are made the first time that
+        // happens; a page of rows would otherwise build hundreds of hidden ones.
+        property bool touched: false
+        onHoveredChanged: if (hovered)
+            touched = true
+        onActiveFocusChanged: if (activeFocus)
+            touched = true
         signal activated
         signal toggled
         signal deleteAsked
         signal deleteConfirmed
         signal deleteCancelled
 
-        activeFocusOnTab: (clickable || selectable) && !working
+        // Also rows that only have buttons: those are made once the row has focus.
+        activeFocusOnTab: (clickable || selectable || showCopy || canDelete) && !working
         Accessible.role: selectable ? Accessible.CheckBox : Accessible.Button
         Accessible.name: title + (subtitle ? ", " + subtitle : "")
         Accessible.checkable: selectable
@@ -872,25 +881,35 @@ Item {
                         font.weight: Font.Medium
                     }
                     // Hover actions keep their space so the size column never jumps.
-                    UI.ActionButton {
-                        visible: er.showCopy && !er.confirming
-                        opacity: er.hovered || er.activeFocus || activeFocus ? 1 : 0
-                        glyph: Qt.resolvedUrl("assets/ic_copy.svg")
-                        flatStyle: true
-                        implicitHeight: 30
-                        tip: qsTr("Copy path")
-                        objectName: "entryCopy"
-                        onClicked: tab.copyToClipboard(tab.plain(er.location))
-                    }
-                    UI.ActionButton {
-                        visible: er.canDelete && !er.confirming
-                        opacity: er.hovered || er.activeFocus || activeFocus ? 1 : 0
-                        enabled: !er.working
-                        glyph: Qt.resolvedUrl("assets/ic_delete.svg")
-                        flatStyle: true
-                        implicitHeight: 30
-                        tip: qsTr("Delete…")
-                        onClicked: er.deleteAsked()
+                    Loader {
+                        readonly property int count: (er.showCopy ? 1 : 0) + (er.canDelete ? 1 : 0)
+                        visible: count > 0 && !er.confirming
+                        active: er.touched
+                        Layout.preferredWidth: count * 30 + (count - 1) * 10
+                        Layout.preferredHeight: 30
+                        sourceComponent: RowLayout {
+                            spacing: 10
+                            UI.ActionButton {
+                                visible: er.showCopy
+                                opacity: er.hovered || er.activeFocus || activeFocus ? 1 : 0
+                                glyph: Qt.resolvedUrl("assets/ic_copy.svg")
+                                flatStyle: true
+                                implicitHeight: 30
+                                tip: qsTr("Copy path")
+                                objectName: "entryCopy"
+                                onClicked: tab.copyToClipboard(tab.plain(er.location))
+                            }
+                            UI.ActionButton {
+                                visible: er.canDelete
+                                opacity: er.hovered || er.activeFocus || activeFocus ? 1 : 0
+                                enabled: !er.working
+                                glyph: Qt.resolvedUrl("assets/ic_delete.svg")
+                                flatStyle: true
+                                implicitHeight: 30
+                                tip: qsTr("Delete…")
+                                onClicked: er.deleteAsked()
+                            }
+                        }
                     }
                     UI.ActionButton {
                         visible: er.showOpen && !er.confirming
@@ -922,33 +941,36 @@ Item {
                     wrapMode: Text.Wrap
                     Accessible.role: Accessible.StaticText
                 }
-                RowLayout {
+                Loader {
                     Layout.fillWidth: true
-                    visible: er.confirming
-                    spacing: 6
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Delete “%1” for good?").arg(er.title)
-                        textFormat: Text.PlainText
-                        color: UI.Theme.negative
-                        font.pixelSize: UI.Theme.fontPx(12, er.fs)
-                        elide: Text.ElideMiddle
-                    }
-                    UI.ActionButton {
-                        text: qsTr("Cancel")
-                        flatStyle: true
-                        implicitHeight: 30
-                        font.pixelSize: UI.Theme.fontPx(11, er.fs)
-                        onClicked: er.deleteCancelled()
-                    }
-                    UI.ActionButton {
-                        text: qsTr("Delete")
-                        primary: true
-                        accent: UI.Theme.negative
-                        implicitHeight: 30
-                        font.pixelSize: UI.Theme.fontPx(11, er.fs)
-                        enabled: !er.working
-                        onClicked: er.deleteConfirmed()
+                    active: er.confirming
+                    visible: active
+                    sourceComponent: RowLayout {
+                        spacing: 6
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Delete “%1” for good?").arg(er.title)
+                            textFormat: Text.PlainText
+                            color: UI.Theme.negative
+                            font.pixelSize: UI.Theme.fontPx(12, er.fs)
+                            elide: Text.ElideMiddle
+                        }
+                        UI.ActionButton {
+                            text: qsTr("Cancel")
+                            flatStyle: true
+                            implicitHeight: 30
+                            font.pixelSize: UI.Theme.fontPx(11, er.fs)
+                            onClicked: er.deleteCancelled()
+                        }
+                        UI.ActionButton {
+                            text: qsTr("Delete")
+                            primary: true
+                            accent: UI.Theme.negative
+                            implicitHeight: 30
+                            font.pixelSize: UI.Theme.fontPx(11, er.fs)
+                            enabled: !er.working
+                            onClicked: er.deleteConfirmed()
+                        }
                     }
                 }
             }
@@ -1410,9 +1432,13 @@ Item {
                         }
                     }
                 }
-                Hint {
+                UI.Loading {
                     visible: tab.isMeasuring && !tab.sizesOk
+                    Layout.fillWidth: true
                     text: qsTr("Measuring sizes…")
+                    accent: tab.accentColor
+                    motion: tab.enableMotion
+                    fs: tab.fs
                 }
                 ErrorNotice {
                     result: tab.sizes
@@ -1532,9 +1558,13 @@ Item {
                 ErrorNotice {
                     result: tab.listing
                 }
-                Hint {
+                UI.Loading {
                     visible: tab.isListing
+                    Layout.fillWidth: true
                     text: qsTr("Measuring this folder…")
+                    accent: tab.accentColor
+                    motion: tab.enableMotion
+                    fs: tab.fs
                 }
                 Hint {
                     objectName: "impermanencePartialHint"

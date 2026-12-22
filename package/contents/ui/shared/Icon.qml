@@ -6,6 +6,8 @@ Item {
     property string source: ""
     property bool isMask: false
     property color color: Theme.textColor
+    // Decode off the UI thread; for large pictures, where a moment's delay is fine.
+    property bool background: false
     readonly property var fallbackIcons: ({
             "window-pin": "ic_pin",
             "view-refresh": "ic_refresh",
@@ -50,6 +52,7 @@ Item {
     // offscreen texture and its own shader passes for every one of them.
     IconImage {
         anchors.fill: parent
+        asynchronous: icon.background
         source: native.active ? "" : icon.source.indexOf("/") >= 0 ? icon.source : (icon.fallbackSource || Theme.iconResolver(icon.source))
         sourceSize: Qt.size(Math.max(1, icon.width * 2), Math.max(1, icon.height * 2))
         fillMode: Image.PreserveAspectFit

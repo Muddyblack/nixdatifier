@@ -10,3 +10,5 @@ DisclosureButton 1.0 DisclosureButton.qml
 ScrollBar 1.0 ScrollBar.qml
 ScrollView 1.0 ScrollView.qml
 DetailWindow 1.0 DetailWindow.qml
+LazyWindow 1.0 LazyWindow.qml
+Loading 1.0 Loading.qml

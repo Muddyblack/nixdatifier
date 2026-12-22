@@ -13,11 +13,12 @@ cat "$link/nixos-version" 2>/dev/null
 printf '\x1e'
 readlink -f "$link/kernel" 2>/dev/null
 printf '\x1e'
+# Closure size for this generation, in bytes. `-S` walks the full reference
+# graph, so it runs next to the comparison instead of after it.
+exec 3< <(nix --extra-experimental-features 'nix-command flakes' path-info -S "$link" 2>/dev/null \
+  | awk '{print $NF}' | tail -n1)
 nix --extra-experimental-features 'nix-command flakes' store diff-closures "$base" "$link" \
   | sed 's/\x1b\[[0-9;]*[mGKHF]//g' || exit $?
 printf '\x1e'
-# Closure size for this generation. `-S` (closure size) walks the full reference
-# graph; result is in bytes. Cached internally by Nix so subsequent calls are cheap.
-nix --extra-experimental-features 'nix-command flakes' path-info -S "$link" 2>/dev/null \
-  | awk '{print $NF}' | tail -n1
+cat <&3
 exit 0
