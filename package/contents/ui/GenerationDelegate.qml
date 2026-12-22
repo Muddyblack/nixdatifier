@@ -9,6 +9,11 @@ Item {
     property var storePathCache: ({})
     property var whyCache: ({})
     property var changeCounts: null
+    // Marked as good: no cleanup deletes it. The note says why.
+    property bool kept: false
+    property string keptNote: ""
+    property bool canKeep: true
+    signal keepRequested(int genNum, bool keep, string note)
     property date referenceDate: new Date()
     signal storePathRequested(var pkg)
     signal whyRequested(var pkg, bool all)
@@ -274,6 +279,20 @@ Item {
                             font.pixelSize: 10 * genDelegate.fs
                         }
                     }
+                    UI.Icon {
+                        objectName: "keptMark-" + genDelegate.gen.number
+                        visible: genDelegate.kept
+                        source: genDelegate.svg("ic_star")
+                        implicitWidth: 14
+                        implicitHeight: 14
+                        isMask: true
+                        color: UI.Theme.changed
+                        HoverHandler {
+                            id: keptHover
+                        }
+                        ToolTip.visible: keptHover.hovered
+                        ToolTip.text: genDelegate.keptNote ? qsTr("Kept: %1").arg(genDelegate.keptNote) : qsTr("Kept: no cleanup deletes it")
+                    }
                     Item {
                         Layout.fillWidth: true
                     }
@@ -318,12 +337,12 @@ Item {
                             visible: genDelegate.showDeleteButton
                             text: genDelegate.compactActions ? "" : qsTr("Delete")
                             glyph: genDelegate.svg("ic_delete")
-                            tip: genDelegate.gen.active || genDelegate.gen.booted ? qsTr("The booted and next-boot generations are protected") : qsTr("Delete generation #%1").arg(genDelegate.gen.number)
+                            tip: genDelegate.gen.active || genDelegate.gen.booted ? qsTr("The booted and next-boot generations are protected") : genDelegate.kept ? qsTr("Kept: remove the star to delete it") : qsTr("Delete generation #%1").arg(genDelegate.gen.number)
                             primary: true
                             accent: UI.Theme.negative
                             implicitHeight: 25 * genDelegate.fs
                             font.pixelSize: 10 * genDelegate.fs
-                            enabled: !genDelegate.isBusy && !genDelegate.gen.active && !genDelegate.gen.booted
+                            enabled: !genDelegate.isBusy && !genDelegate.gen.active && !genDelegate.gen.booted && !genDelegate.kept
                             onClicked: genDelegate.requestAction(genDelegate.gen.number, "delete")
                         }
                     }
@@ -472,11 +491,36 @@ Item {
                     onClicked: genDelegate.diffModeToggle(genDelegate.gen.number)
                 }
                 UI.ActionButton {
+                    objectName: "keep-" + genDelegate.gen.number
+                    visible: genDelegate.canKeep
+                    text: genDelegate.compactActions ? "" : genDelegate.kept ? qsTr("Kept") : qsTr("Keep")
+                    tip: genDelegate.kept ? qsTr("Stop keeping it, so a cleanup may delete it") : qsTr("Mark it as good: no cleanup in Nixdatifier deletes it")
+                    glyph: genDelegate.svg("ic_star")
+                    primary: genDelegate.kept
+                    accent: UI.Theme.changed
+                    onClicked: genDelegate.keepRequested(genDelegate.gen.number, !genDelegate.kept, "")
+                }
+                UI.ActionButton {
                     text: genDelegate.compactActions ? "" : qsTr("Compare with…")
                     tip: qsTr("Compare with another generation")
                     glyph: genDelegate.svg("ic_outline_compare")
                     onClicked: compareMenu.popup()
                 }
+            }
+            FieldInput {
+                objectName: "keptNote-" + genDelegate.gen.number
+                Layout.fillWidth: true
+                visible: genDelegate.kept && genDelegate.canKeep
+                placeholderText: qsTr("Why keep it? For example: last one before the new kernel")
+                Accessible.name: qsTr("Note for this generation")
+                accent: genDelegate.accentColor
+                textColor: genDelegate.textColor
+                fs: genDelegate.fs
+                readonly property string saved: genDelegate.keptNote
+                onSavedChanged: text = saved
+                Component.onCompleted: text = saved
+                onEditingFinished: if (genDelegate.kept && text.trim() !== saved)
+                    genDelegate.keepRequested(genDelegate.gen.number, true, text.trim())
             }
             PackageList {
                 storePathCache: genDelegate.storePathCache
@@ -541,10 +585,16 @@ Item {
             onTriggered: genDelegate.requestAction(genDelegate.gen.number, "rollback")
         }
         MenuItem {
+            text: genDelegate.kept ? qsTr("Stop keeping it") : qsTr("Keep it")
+            visible: genDelegate.canKeep
+            height: visible ? implicitHeight : 0
+            onTriggered: genDelegate.keepRequested(genDelegate.gen.number, !genDelegate.kept, "")
+        }
+        MenuItem {
             text: qsTr("Delete generation")
             visible: genDelegate.showDeleteButton
             height: visible ? implicitHeight : 0
-            enabled: !genDelegate.isBusy && !genDelegate.gen.active && !genDelegate.gen.booted
+            enabled: !genDelegate.isBusy && !genDelegate.gen.active && !genDelegate.gen.booted && !genDelegate.kept
             onTriggered: genDelegate.requestAction(genDelegate.gen.number, "delete")
         }
         MenuItem {

@@ -413,8 +413,8 @@ Item {
             compare(core.pushResult.output, "→ git push\n ! [rejected]  main -> main (fetch first)");
             compare(core.pushResult.why, "The remote moved.");
             compare(core.pushResult.fix, "git pull --rebase");
-            verify(jobs.some(j => j.cmd.indexOf("/git-push' status") >= 0), "the status is read again after a push");
-            jobs[jobs.findIndex(j => j.cmd.indexOf("/git-push' status") >= 0)].callback("", "", "git-push: /home/u/my config is not a git repository", 3);
+            verify(jobs.some(j => j.cmd.indexOf("/git-push' fetch") >= 0), "a refused push asks the remote what is new");
+            jobs[jobs.findIndex(j => j.cmd.indexOf("/git-push' fetch") >= 0)].callback("", "", "git-push: /home/u/my config is not a git repository", 3);
             compare(core.gitStatus.isError, true);
             cfg.configRepoPath = "";
             core.gitStatus = null;

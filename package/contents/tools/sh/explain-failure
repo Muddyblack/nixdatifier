@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Usage: explain-failure [EXIT-CODE] < log
+#
+# Reads the output of a failed rebuild and says what went wrong, as JSON:
+#   {kind, title, explanation, package, location, lines, command}
+# kind: space, hash, build, assertion, refused, untracked, evaluation, units,
+#   network, permission, stopped or unknown.
+# location is file:line:column inside the configuration, lines the part of the
+# output that matters, command something to run or copy next. Empty when unknown.
+# Nix prints the cause once and then one line per thing that depended on it, so
+# the last error is rarely the one to read.
+set -uo pipefail
+code=${1:-1}
+[[ $code =~ ^[0-9]+$ ]] || code=1
+tail -n 6000 | LC_ALL=C awk -v code="$code" '
+    function bare(s) { sub(/^([ \t]|\342\224\203|\342\224\202)+/, "", s); return s }
+    function drv(s) { return match(s, /\/nix\/store\/[a-z0-9]+-[^ \047"]+\.drv/) ? substr(s, RSTART, RLENGTH) : "" }
+    function pkg(path) { sub(/^\/nix\/store\/[a-z0-9]+-/, "", path); sub(/\.drv$/, "", path); return path }
+    function relative(path) { sub(/^\/nix\/store\/[a-z0-9]+-source\//, "", path); return path }
+    function keep(s) { gsub(/[\036\037]/, " ", s); lines = lines (kept++ ? "\036" : "") local_paths(s) }
+    function local_paths(s) { gsub(/\/nix\/store\/[a-z0-9]+-source\//, "", s); return s }
+    function find(re, from,   i) { for (i = from ? from : 1; i <= NR; i++) if (d[i] ~ re) return i; return 0 }
+    function quoted(s, left, right,   a, b) { a = index(s, left); if (!a) return ""; s = substr(s, a + length(left)); b = index(s, right); return b ? substr(s, 1, b - 1) : "" }
+    function tail_lines(to, count,   i) { for (i = (to > count ? to - count + 1 : 1); i <= to; i++) if (d[i] != "") keep(l[i]) }
+    # The builder output Nix repeats under its error, each line behind "> ".
+    function builder_lines(from,   i, n, first, buf) {
+        for (i = from + 1; i <= NR && i < from + 80; i++) {
+            if (d[i] ~ /^>/) { buf[++n] = d[i]; sub(/^> ?/, "", buf[n]) }
+            else if (n) break
+        }
+        for (i = (n > 12 ? n - 11 : 1); i <= n; i++) keep(buf[i])
+    }
+    { l[NR] = $0; d[NR] = bare($0) }
+    END {
+        while (NR > 0 && d[NR] == "") NR--
+        for (i = 1; i <= NR; i++) {
+            if (d[i] ~ /builder for \047.*\.drv\047 failed/) { broken = i; break }
+            if (d[i] ~ /[Cc]annot build \047.*\.drv\047/ && (d[i + 1] d[i + 2]) !~ /dependenc(y|ies) failed/) { broken = i; break }
+        }
+        if (i = find("No space left on device")) {
+            kind = "space"; title = "The disk is full"
+            why = "Free some space, for example with Tools \342\206\222 Clean up, then rebuild."
+            command = "nixdatifier clean"; keep(d[i])
+        } else if (i = find("hash mismatch in fixed-output derivation")) {
+            kind = "hash"; package = pkg(drv(d[i])); title = "The download of " package " is not what the hash says"
+            for (j = i; j <= NR && j < i + 8; j++) if (d[j] ~ /^(specified|got|wanted|expected):/) { keep(d[j]); if (d[j] ~ /^got:/) { got = d[j]; sub(/^got: */, "", got) } }
+            why = "The file changed upstream, or its version was changed without the hash. If you trust the source, use the hash it got."
+            command = got
+        } else if (broken) {
+            kind = "build"; path = drv(d[broken]); package = pkg(path); title = package " could not be built"
+            context = d[broken] " " d[broken + 1] " " d[broken + 2]
+            if (context ~ /signal 9/) why = "The build was killed, most often because memory ran out. Close programs, or build with fewer jobs (nix.settings.max-jobs)."
+            else why = "Everything that needs it failed with it. If it came with an update, the package may be broken upstream: try again in a day or two, or pin that input."
+            builder_lines(broken); command = "nix log " path
+            if (!kept) tail_lines(broken - 1, 8)
+        } else if (i = find("^Failed assertions:")) {
+            kind = "assertion"; title = "Your configuration fails one of its own checks"; why = "A module says which settings do not go together."
+            for (j = i + 1; j <= NR && kept < 12 && d[j] != ""; j++) keep(d[j])
+        } else if (i = find("refusing to evaluate")) {
+            kind = "refused"; package = quoted(d[i], "\342\200\230", "\342\200\231"); if (package == "") package = quoted(d[i], "\047", "\047")
+            title = (package == "" ? "A package" : package) " is not allowed by your configuration"; keep(d[i])
+            if (d[i] ~ /unfree/) { why = "It has an unfree license. Allow unfree packages to use it."; command = "nixpkgs.config.allowUnfree = true;" }
+            else if (d[i] ~ /insecure/) { why = "It has known vulnerabilities. Prefer a newer version; allow it only if you must."; command = "nixpkgs.config.permittedInsecurePackages = [ \"" package "\" ];" }
+            else if (d[i] ~ /broken/) why = "It is marked as broken in this nixpkgs. Remove it, or take it from another nixpkgs revision."
+            else why = "It is not available for this system."
+        } else if (i = find("is not tracked by Git|^error: path \047.*\047 does not exist")) {
+            kind = "untracked"; title = "A file of your configuration is missing"; keep(d[i])
+            why = "A flake only sees files Git knows about. If the file exists, add it to Git."; command = "git add -A"
+        } else if (i = find("unable to download|Could not resolve host|Failed to connect|Connection timed out|Temporary failure in name resolution")) {
+            kind = "network"; title = "Something could not be downloaded"; why = "Check your connection, then rebuild."; keep(d[i])
+        } else {
+            for (i = NR; i >= 1; i--) if (d[i] ~ /^error: ./) break
+            if (i >= 1) {
+                kind = "evaluation"; title = d[i]; sub(/^error: */, "", title); title = local_paths(title)
+                why = "Nix could not read the configuration, so nothing was built or changed."
+                for (j = i; j <= NR && j < i + 14; j++) {
+                    if (d[j] ~ /^at .*:[0-9]+:[0-9]+:?$/ && location == "") { location = d[j]; sub(/^at /, "", location); sub(/:$/, "", location) }
+                    if (j > i && d[j] != "") keep(l[j])
+                }
+                # Without a place of its own, the closest one above it that is not library code.
+                for (j = i - 1; j >= 1 && location == ""; j--) if (d[j] ~ /^at .*-source\/.*:[0-9]+:[0-9]+:?$/ && d[j] !~ /-source\/(lib|pkgs|nixos)\//) { location = d[j]; sub(/^at /, "", location); sub(/:$/, "", location) }
+                location = relative(location)
+            } else if (i = find("the following units failed:")) {
+                kind = "units"; unit = d[i]; sub(/^.*units failed: */, "", unit); package = unit; sub(/,.*/, "", unit)
+                title = "The new system is active, but a service did not start"; why = "Failed: " package; command = "systemctl status " unit; package = ""
+                for (j = i; j <= NR && kept < 12; j++) if (d[j] != "") keep(d[j])
+            } else if (i = find("a password is required|a terminal is required|Not authorized|Request dismissed|incorrect password|is not in the sudoers file")) {
+                kind = "permission"; title = "Root access was not given"; why = "Nothing was changed. Rebuild again and confirm the password prompt."; keep(d[i])
+            } else if (code == 129 || code == 130 || code == 143) {
+                kind = "stopped"; title = "The rebuild was stopped"; why = "It ended before it was done."
+            } else { kind = "unknown"; title = "The rebuild failed"; why = "The end of its output:"; tail_lines(NR, 8) }
+        }
+        printf "%s\037%s\037%s\037%s\037%s\037%s\037%s", kind, title, why, package, location, command, lines
+    }' | jq -Rs 'split("\u001f") | if (.[0] // "") == "" then error("no result") else . end | {kind: .[0], title: .[1], explanation: .[2], package: .[3], location: .[4],
+        command: .[5], lines: (.[6] // "" | if . == "" then [] else split("\u001e") end)}'

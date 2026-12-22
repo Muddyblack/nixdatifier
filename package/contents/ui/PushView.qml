@@ -12,6 +12,11 @@ FocusScope {
     property var status: null
     property bool isLoading: false
     property bool isPushing: false
+    property bool isPulling: false
+    signal pullRequested
+    signal rebuildRequested
+    readonly property bool canPull: readable && !detached && !neverPushed && behind > 0
+    readonly property bool pulled: !!result && result.ok && !!result.pull && !isPulling
     property var result: null
     property bool isBusy: false
     property color textColor: UI.Theme.textColor
@@ -32,7 +37,7 @@ FocusScope {
     readonly property bool upToDate: readable && !detached && !neverPushed && files.length === 0 && ahead === 0
     readonly property bool canPush: readable && !detached && !upToDate
     // Fixed in a terminal since: the old failure no longer means anything.
-    readonly property bool failed: !!result && !result.ok && !isPushing && !upToDate
+    readonly property bool failed: !!result && !result.ok && !isPushing && !isPulling && (!upToDate || !!result.pull)
     readonly property int collapsedRows: 7
 
     readonly property string headline: {
@@ -102,7 +107,7 @@ FocusScope {
             id: pageHeader
             Layout.fillWidth: true
             backName: "pushBack"
-            title: qsTr("Push configuration")
+            title: qsTr("Push and pull")
             margin: view.width < 440 ? 16 : 21
             working: view.working && view.visible
             enableMotion: view.enableMotion
@@ -180,7 +185,7 @@ FocusScope {
                             }
                             Text {
                                 Layout.fillWidth: true
-                                text: qsTr("Not pushed")
+                                text: view.result && view.result.pull ? qsTr("Not pulled") : qsTr("Not pushed")
                                 color: UI.Theme.negative
                                 font.pixelSize: UI.Theme.fontPx(12, view.fs)
                                 font.weight: Font.Medium
@@ -277,15 +282,87 @@ FocusScope {
                         }
                     }
                 }
-                Notice {
+                // ── New on the remote ─────────────────────────────────────
+                Rectangle {
                     objectName: "pushBehind"
-                    visible: view.behind > 0 && !view.failed
+                    visible: view.canPull
                     Layout.fillWidth: true
-                    glyph: "ic_warning"
-                    tone: UI.Theme.changed
-                    emphasis: true
-                    fs: view.fs
-                    text: !view.readable ? "" : (view.behind === 1 ? qsTr("%1 has 1 commit you do not have here.").arg(view.status.upstream) : qsTr("%1 has %2 commits you do not have here.").arg(view.status.upstream).arg(view.behind)) + (view.canPush ? " " + qsTr("Git will refuse the push until you pull.") : "")
+                    implicitHeight: incoming.implicitHeight + 24
+                    radius: 9
+                    color: UI.Theme.wash(view.accentColor, .06)
+                    border.color: UI.Theme.wash(view.accentColor, .25)
+                    ColumnLayout {
+                        id: incoming
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 12
+                        spacing: 7
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            Text {
+                                Layout.fillWidth: true
+                                text: !view.readable ? "" : view.behind === 1 ? qsTr("1 new commit on %1").arg(view.status.upstream) : qsTr("%1 new commits on %2").arg(view.behind).arg(view.status.upstream)
+                                color: view.textColor
+                                font.pixelSize: UI.Theme.fontPx(12, view.fs)
+                                font.weight: Font.Medium
+                                wrapMode: Text.Wrap
+                            }
+                            UI.ActionButton {
+                                objectName: "pullButton"
+                                text: view.isPulling ? qsTr("Pulling…") : qsTr("Pull")
+                                tip: qsTr("Runs git pull --rebase --autostash: your changes stay on top")
+                                glyph: Qt.resolvedUrl("assets/ic_pull.svg")
+                                primary: true
+                                accent: view.accentColor
+                                font.pixelSize: UI.Theme.fontPx(11, view.fs)
+                                enabled: !view.isBusy
+                                onClicked: view.pullRequested()
+                            }
+                        }
+                        Repeater {
+                            model: view.readable ? (view.status.incoming || []).slice(0, 6) : []
+                            Text {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                text: modelData.commit + "  " + modelData.subject
+                                textFormat: Text.PlainText
+                                color: UI.Theme.muted
+                                font.pixelSize: UI.Theme.fontPx(11, view.fs)
+                                elide: Text.ElideRight
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: view.canPush ? qsTr("Pull first: git refuses the push until you have them.") : qsTr("Your own changes stay as they are.")
+                            color: UI.Theme.faint
+                            font.pixelSize: UI.Theme.fontPx(10, view.fs)
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+                RowLayout {
+                    objectName: "pulledNext"
+                    visible: view.pulled
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("Pulled. Rebuild to use what came in.")
+                        color: UI.Theme.positive
+                        font.pixelSize: UI.Theme.fontPx(11, view.fs)
+                        wrapMode: Text.Wrap
+                    }
+                    UI.ActionButton {
+                        objectName: "pulledRebuild"
+                        text: qsTr("Rebuild…")
+                        glyph: Qt.resolvedUrl("assets/ic_rebuild.svg")
+                        primary: true
+                        accent: view.accentColor
+                        font.pixelSize: UI.Theme.fontPx(11, view.fs)
+                        onClicked: view.rebuildRequested()
+                    }
                 }
                 Rectangle {
                     visible: view.files.length > 0

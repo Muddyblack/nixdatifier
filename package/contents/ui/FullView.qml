@@ -10,6 +10,14 @@ Pane {
     property var storePathCache: ({})
     property var whyCache: ({})
     property var generationCounts: ({})
+    property var keptGenerations: ({})
+    property bool canKeep: true
+    signal keepRequested(int genNum, bool keep, string note)
+    property var searchResult: null
+    property bool isSearching: false
+    signal searchRequested(string kind, string query)
+    property bool isPulling: false
+    signal pullRequested
     signal generationCountsRequested(int genNum)
     signal storePathRequested(var pkg)
     signal whyRequested(var pkg, bool all)
@@ -320,6 +328,12 @@ Pane {
     property bool enableMotion: true
     property bool enableLiveSwitch: true
     readonly property var tools: [
+        {
+            key: "search",
+            label: qsTr("Find packages"),
+            hint: qsTr("nixpkgs packages and NixOS options"),
+            glyph: "ic_search"
+        },
         {
             key: "health",
             label: qsTr("System health"),
@@ -731,6 +745,9 @@ Pane {
                 id: timelineTab
                 objectName: "generationTimeline"
                 generationCounts: fullView.generationCounts
+                keptGenerations: fullView.keptGenerations
+                canKeep: fullView.canKeep
+                onKeepRequested: (genNum, keep, note) => fullView.keepRequested(genNum, keep, note)
                 onGenerationCountsRequested: genNum => fullView.generationCountsRequested(genNum)
                 storePathCache: fullView.storePathCache
                 whyCache: fullView.whyCache
@@ -916,6 +933,40 @@ Pane {
                     ColumnLayout {
                         width: toolsScroll.availableWidth
                         spacing: 0
+                        AbstractButton {
+                            id: searchBar
+                            objectName: "tool-search"
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 8
+                            implicitHeight: 38 * fullView.fs
+                            leftPadding: 12
+                            rightPadding: 12
+                            hoverEnabled: true
+                            Accessible.name: qsTr("Find packages and options")
+                            onClicked: fullView.viewModeChanged("search")
+                            background: Rectangle {
+                                radius: 9
+                                color: searchBar.hovered ? UI.Theme.wash(fullView.accentColor, .07) : UI.Theme.card
+                                border.color: searchBar.hovered || searchBar.activeFocus ? UI.Theme.wash(fullView.accentColor, .4) : UI.Theme.line
+                            }
+                            contentItem: RowLayout {
+                                spacing: 9
+                                UI.Icon {
+                                    source: fullView.svg("ic_search")
+                                    implicitWidth: 15
+                                    implicitHeight: 15
+                                    isMask: true
+                                    color: fullView.accentColor
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Find nixpkgs packages and NixOS options…")
+                                    color: UI.Theme.muted
+                                    font.pixelSize: 11 * fullView.fs
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
                         GridLayout {
                             Layout.fillWidth: true
                             Layout.bottomMargin: 16
@@ -925,7 +976,7 @@ Pane {
                             rowSpacing: 8
                             uniformCellWidths: true
                             Repeater {
-                                model: fullView.tools.filter(t => t.key !== "storeusage")
+                                model: fullView.tools.filter(t => t.key !== "storeusage" && t.key !== "search")
                                 AbstractButton {
                                     id: toolButton
                                     required property var modelData
@@ -1256,12 +1307,14 @@ Pane {
                 UI.ActionButton {
                     id: pushButton
                     objectName: "pushPanelButton"
+                    // Nothing of yours is waiting, but the remote has something new.
+                    readonly property bool pullFirst: fullView.pendingPush === 0 && !!fullView.gitStatus && !fullView.gitStatus.isError && fullView.gitStatus.behind > 0
                     visible: fullView.configRepo !== ""
                     // Icon and count only where labels would crowd out the status.
-                    text: [fullView.width >= 440 * fullView.fs ? qsTr("Push") : "", fullView.pendingPush > 0 ? String(fullView.pendingPush) : ""].filter(t => t !== "").join(" · ")
-                    tip: fullView.pendingPush > 0 ? qsTr("Commit and push your configuration: %1 waiting").arg(fullView.pendingPush) : qsTr("Commit and push your configuration")
-                    glyph: fullView.svg("ic_push")
-                    primary: fullView.pendingPush > 0
+                    text: [fullView.width >= 440 * fullView.fs ? (pullFirst ? qsTr("Pull") : qsTr("Push")) : "", pullFirst ? String(fullView.gitStatus.behind) : fullView.pendingPush > 0 ? String(fullView.pendingPush) : ""].filter(t => t !== "").join(" · ")
+                    tip: pullFirst ? qsTr("The remote has new commits for your configuration") : fullView.pendingPush > 0 ? qsTr("Commit and push your configuration: %1 waiting").arg(fullView.pendingPush) : qsTr("Commit and push your configuration")
+                    glyph: fullView.svg(pullFirst ? "ic_pull" : "ic_push")
+                    primary: pullFirst || fullView.pendingPush > 0
                     accent: UI.Theme.positive
                     font.pixelSize: 11 * fullView.fs
                     onClicked: fullView.openPush()
@@ -1363,6 +1416,9 @@ Pane {
             iconStyle: fullView.iconStyle
             onCloseRequested: fullView.closePush()
             onStatusRequested: fullView.gitStatusRequested()
+            isPulling: fullView.isPulling
+            onPullRequested: fullView.pullRequested()
+            onRebuildRequested: fullView.openRebuild()
             onPushRequested: message => fullView.pushRequested(message)
             onCopyRequested: t => fullView.copyToClipboard(t)
         }
@@ -1477,6 +1533,21 @@ Pane {
                         fs: fullView.fs
                         deployedSecrets: fullView.deployedSecrets
                         sourceSecrets: fullView.sourceSecrets
+                    }
+                }
+                UI.LazyPage {
+                    anchors.fill: parent
+                    wanted: fullView.activeViewMode === "search"
+                    sourceComponent: SearchTab {
+                        objectName: "searchTab"
+                        activeViewMode: fullView.activeViewMode
+                        accentColor: fullView.accentColor
+                        textColor: fullView.textColor
+                        fs: fullView.fs
+                        result: fullView.searchResult
+                        isSearching: fullView.isSearching
+                        onSearchRequested: (kind, query) => fullView.searchRequested(kind, query)
+                        onCopyToClipboard: t => fullView.copyToClipboard(t)
                     }
                 }
                 UI.LazyPage {

@@ -963,6 +963,104 @@ Item {
             compare(button.text, "Update 1 selected");
             view.selected = ({});
         }
+        function test_push_page_offers_the_pull() {
+            cfg.configRepoPath = "/home/u/nixos-config";
+            const behind = core.parseGitStatus("branch=main\nupstream=origin/main\nahead=0\nbehind=1\n\x1e\n\x1e\nabc1234\tnew: kernel\n");
+            compare(behind.incoming[0].subject, "new: kernel");
+            core.gitStatus = behind;
+            const launcher = findChild(app, "pushPanelButton");
+            compare(launcher.text, "Pull · 1");
+            mouseClick(launcher);
+            tryVerify(() => !core.isLoadingGitStatus);
+            core.gitStatus = behind;
+            const view = findChild(app, "pushView"), pull = findChild(view, "pullButton");
+            verify(findChild(view, "pushBehind").visible);
+            pull.clicked();
+            tryVerify(() => core.pushResult !== null && core.pushResult.pull && core.pushResult.ok);
+            verify(findChild(view, "pulledNext").visible);
+            app.closePush();
+            cfg.configRepoPath = "";
+            core.gitStatus = null;
+            core.pushResult = null;
+        }
+        function test_kept_generation_shows_its_star_and_blocks_delete() {
+            core.keptGenerations = core.parseKept("659\t/nix/store/x\t1\tworks well\n");
+            core.generations = core.generations.concat([
+                {
+                    number: 659,
+                    active: false,
+                    booted: false
+                }
+            ]);
+            core.selectedGenNum = 659;
+            wait(50);
+            const row = findChild(app, "generationList").itemAtIndex(2);
+            verify(findChild(row, "keptMark-659").visible);
+            compare(findChild(row, "keptNote-659").text, "works well");
+            verify(!findChild(row, "delete-659").enabled);
+            core.executeAction(659, "delete");
+            verify(!core.isBusy, "The engine refuses too");
+            findChild(row, "keep-659").clicked();
+            compare(core.keptGenerations[659], undefined);
+            verify(findChild(row, "delete-659").enabled);
+            core.keptGenerations = ({});
+        }
+        function test_search_page_asks_and_shows_the_line_to_copy() {
+            core.activeViewMode = "search";
+            const page = findChild(app, "searchTab"), field = findChild(page, "searchField");
+            field.text = "firefox";
+            tryVerify(() => core.searchResult !== null && core.searchResult.query === "firefox");
+            core.searchResult = {
+                kind: "packages",
+                query: "firefox",
+                items: [
+                    {
+                        name: "firefox",
+                        version: "1",
+                        description: "Browser",
+                        homepage: "",
+                        snippet: "environment.systemPackages = [ pkgs.firefox ];"
+                    }
+                ]
+            };
+            wait(30);
+            const row = findChild(page, "searchRow-firefox");
+            verify(row);
+            findChild(row, "searchOpen-firefox").clicked();
+            verify(row.expanded);
+            page.kind = "options";
+            compare(page.items.length, 0, "Packages do not show under Options");
+            page.kind = "packages";
+            field.text = "";
+            core.searchResult = null;
+        }
+        function test_failed_rebuild_explains_itself() {
+            core.rebuildState = {
+                exists: true,
+                running: false,
+                exitCode: 1,
+                mode: "switch",
+                command: "nh os switch",
+                error: "x",
+                failure: {
+                    kind: "evaluation",
+                    title: "undefined variable 'firefxo'",
+                    explanation: "Nothing was changed.",
+                    location: "hosts/pc.nix:12:5",
+                    lines: ["12| firefxo"],
+                    command: "",
+                    package: ""
+                },
+                tail: []
+            };
+            app.openRebuild();
+            const card = findChild(app, "rebuildFailure");
+            verify(card.visible);
+            compare(findChild(card, "failureLocation").text, "hosts/pc.nix:12:5");
+            verify(!findChild(card, "failureCommand").visible);
+            app.closeRebuild();
+            core.rebuildState = null;
+        }
         function test_push_button_counts_what_is_waiting() {
             cfg.configRepoPath = "/home/u/nixos-config";
             const button = findChild(app, "pushPanelButton");

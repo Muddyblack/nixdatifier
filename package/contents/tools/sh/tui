@@ -27,7 +27,7 @@ FZF_MIN=0.70
 # (NIXDATIFIER_THEME, NIXDATIFIER_LAYOUT; the Nix modules' tui.theme/tui.layout);
 # a choice made in the view is remembered and wins.
 #   layout  roomy (default: boxed sections, the logo) or compact (no boxes)
-#   theme   a name. Built in: deep (default), midnight, marina, full, plain. Your
+#   theme   a name. Built in: marina (default, the window's colours), deep, midnight, full, plain. Your
 #           own: a file NAME.theme in ~/.config/nixdatifier/themes (or
 #           /etc/nixdatifier/themes) with lines "key=#rrggbb"; see docs/cli.md.
 #           It overrides a built-in of the same name; keys left out keep the
@@ -47,7 +47,7 @@ theme_builtin() { # theme_builtin NAME
     case $1 in
         midnight) T[bg]='#03233A' ;; # Midnight Marina; deep is Midnight Marina Deep
         marina) # the widget's Theme.qml
-            T=([accent]='#91bcff' [label]='#91bcff' [text]='#e6ecf5' [muted]='#939fb2' [border]='#2c384b' [select]='#243247'
+            T=([accent]='#91bcff' [label]='#91bcff' [text]='#e6ecf5' [muted]='#a9b5c8' [border]='#33415a' [select]='#22344b'
                 [match]='#91bcff' [pointer]='#91bcff' [ok]='#6ee7b7' [bad]='#fb858f' [warn]='#f2cc70' [bg]='') ;;
         full) # the logo's gradient on everything
             T=([accent]='#ff4fd8' [label]='#ff8a3d' [text]='#f4f1ff' [muted]='#8f96b3' [border]='#4b3a78' [select]='#2b2140'
@@ -72,7 +72,7 @@ theme_load() { # theme_load NAME: defaults, then the built-in, then the user's f
         break
     done
 }
-theme_names() { printf '%s\n' deep marina midnight full plain; theme_files; }
+theme_names() { printf '%s\n' marina deep midnight full plain; theme_files; }
 
 hex_rgb() { local h=${1#\#}; ((${#h} == 3)) && h=${h:0:1}${h:0:1}${h:1:1}${h:1:1}${h:2:1}${h:2:1}; R_=$((16#${h:0:2})) G_=$((16#${h:2:2})) B_=$((16#${h:4:2})); }
 hex_256() { # nearest xterm-256 colour of #rrggbb (the 6x6x6 cube or the grey ramp)
@@ -90,11 +90,11 @@ fzf_col() { # fzf_col #rrggbb: the colour as fzf wants it
     if ((TRUECOLOR)); then echo "$1"; else hex_256 "$1"; fi
 }
 
-THEME=$(conf_get theme); THEME=${THEME:-${NIXDATIFIER_THEME:-deep}}
+THEME=$(conf_get theme); THEME=${THEME:-${NIXDATIFIER_THEME:-marina}}
 LAYOUT=$(conf_get layout); LAYOUT=${LAYOUT:-${NIXDATIFIER_LAYOUT:-}}
 # Not "theme_names | grep -q": with pipefail, grep leaving early fails the pipe.
 theme_known() { local n; while read -r n; do [[ $n == "$1" ]] && return 0; done < <(theme_names); return 1; }
-theme_known "$THEME" || THEME=deep
+theme_known "$THEME" || THEME=marina
 [[ $LAYOUT == compact ]] || LAYOUT=roomy
 [[ -z ${NO_COLOR:-} ]] || THEME=plain
 cycle_conf() { # cycle_conf theme|layout: step to the next value and remember it
@@ -232,7 +232,10 @@ status_line() { # status_line [--updates]; the header every screen starts with
         banner=true # the banner says it; the count below would only repeat it
         printf '  %s%s↑ %s update%s available%s  %s· see Updates · click here or Alt-X to dismiss%s\n' "$B" "$Y" "$n" "$([[ $n -gt 1 ]] && echo s)" "$X" "$D" "$X"
     fi
-    jq -r --argjson banner "$banner" --arg ver "${ver#nixdatifier }" --arg O "$O" --arg P "$P" --arg V "$V" --arg C "$C" --arg G "$G" --arg R "$R" \
+    # What waits in the config repository, as the window's footer shows it.
+    local pending
+    pending=$("$NXD_CLI" --json push status 2>/dev/null | jq '(.files | length) + .ahead' 2>/dev/null)
+    jq -r --argjson pending "${pending:-0}" --argjson banner "$banner" --arg ver "${ver#nixdatifier }" --arg O "$O" --arg P "$P" --arg V "$V" --arg C "$C" --arg G "$G" --arg R "$R" \
         --arg Y "$Y" --arg D "$D" --arg B "$B" --arg X "$X" '
         "  \($D)│\($X)  " as $sep
         | ([ "\($B)\($C)❄ nix\($V)dati\($P)fier\($X) \($D)\($ver)\($X)",
@@ -243,6 +246,7 @@ status_line() { # status_line [--updates]; the header every screen starts with
           ([ (if .release then "NixOS \(.release)\(if .eol then " \($D)· EOL \(.eol)\($X)" else "" end)" else empty end),
              (if .rebootRequired then "\($Y)⟳ reboot needed\($X)" else empty end),
              (if (.failedUnits // 0) > 0 then "\($R)✗ \(.failedUnits) failed units\($X)" else "\($G)✓\($X) units ok" end),
+             (if $pending > 0 then "\($G)↑ \($pending) to push\($X)" else empty end),
              (if .updates == null then empty elif .updates > 0 then (if $banner then empty else "\($O)↑ \(.updates) update\(if .updates > 1 then "s" else "" end)\($X)" end) else "\($G)✓\($X) inputs current" end)
            ] | join($sep))' <<<"$json"
 }
@@ -459,7 +463,7 @@ why_page() { # why_page NAME OLD NEW: every chain, in the generation that has th
 gen_rows() {
     gens_json fresh | jq -r --arg O "$O" --arg P "$P" --arg C "$C" --arg G "$G" --arg D "$D" --arg B "$B" --arg X "$X" '.[] |
         (.nixosVersion // "" | split(".")) as $v
-        | "\(.number)\t\($P)\($B)#\(.number)\($X)  \(.date[:16])  \($v[0:2] | join("."))\($D)\(if ($v | length) > 3 then " · \($v[3])" else "" end)\($X)  \($C)\(.kernel // "")\($X)\(if .active then "  \($O)◆ next boot\($X)" else "" end)\(if .booted then "  \($G)⏻ booted\($X)" else "" end)"'
+        | "\(.number)\t\($P)\($B)#\(.number)\($X)  \(.date[:16])  \($v[0:2] | join("."))\($D)\(if ($v | length) > 3 then " · \($v[3])" else "" end)\($X)  \($C)\(.kernel // "")\($X)\(if .active then "  \($O)◆ next boot\($X)" else "" end)\(if .booted then "  \($G)⏻ booted\($X)" else "" end)\(if .kept then "  \($P)★ kept\($X)\(if .note != "" then " \($D)\(.note)\($X)" else "" end)" else "" end)"'
 }
 # Pick any two generations and see what changed between them: Tab marks one,
 # Enter on a second compares the two (or with two marked).
@@ -485,7 +489,7 @@ generations_screen() {
     [[ -f $NXD_STATE/mode ]] || echo prev >"$NXD_STATE/mode"
     fzf "${FZF_BASE[@]}" --multi --with-nth 2 --no-sort --list-label ' Generations ' --input-label ' Search ' \
         --ghost 'number, date or version' --header "$(header_cached)" --header-label ' System ' \
-        --footer "$(keys 'Enter=what changed' 'Tab=mark two to compare' "Ctrl-O=compare base" 'Ctrl-S=switch' 'Ctrl-B=boot' 'Ctrl-D=delete' 'Esc/⌫=back')" \
+        --footer "$(keys 'Enter=what changed' 'Tab=mark two to compare' "Ctrl-O=compare base" 'Ctrl-S=switch' 'Ctrl-B=boot' 'Alt-S=keep' 'Ctrl-D=delete' 'Esc/⌫=back')" \
         --preview '$NXD_TUI _gendiff {1}' \
         --bind 'start:reload($NXD_TUI _gens)' \
         --bind 'focus:transform-preview-label[echo " #"{1}" · $($NXD_TUI _modelabel) "]' \
@@ -493,9 +497,20 @@ generations_screen() {
         --bind 'enter:execute($NXD_TUI _opengen {1} {+1})+clear-selection' \
         --bind 'ctrl-s:execute($NXD_TUI _act switch {1})+reload($NXD_TUI _gens)+transform-header($NXD_TUI _header)' \
         --bind 'ctrl-b:execute($NXD_TUI _act boot {1})+reload($NXD_TUI _gens)+transform-header($NXD_TUI _header)' \
+        --bind 'alt-s:execute($NXD_TUI _keep {1})+reload($NXD_TUI _gens)' \
         --bind 'ctrl-d:execute($NXD_TUI _act delete {+1})+clear-selection+reload($NXD_TUI _gens)' \
         --bind 'ctrl-r:reload($NXD_TUI _gens)+transform-header($NXD_TUI _header)' \
         --bind 'backward-eof:abort' </dev/null >/dev/null
+}
+keep_flow() { # keep_flow N: marks it with a note, or takes the mark away
+    local note
+    if [[ $("$NXD_CLI" --json keep 2>/dev/null | jq --argjson n "$1" 'any(.[]; .number == $n)') == true ]]; then
+        "$NXD_CLI" -q keep rm "$1"; return
+    fi
+    clear
+    printf '%sKeep generation #%s%s  %s(no cleanup here will delete it; Ctrl-C cancels)%s\n' "$B" "$1" "$X" "$D" "$X"
+    note=$(ask 'why (may be empty)') || return 0
+    "$NXD_CLI" -q keep "$1" "$note" || sleep 2
 }
 open_generation() { # open_generation CURRENT [MARKED...]; two marks compare each other
     local a b
@@ -639,6 +654,33 @@ persist_screen() {
             --preview '$NXD_TUI _cli persist {1}' --preview-label ' Preview ' \
             --bind 'enter:execute($NXD_TUI _page Impermanence persist {1})' \
             --bind 'backward-eof:abort' >/dev/null
+}
+
+# ── Search ──────────────────────────────────────────────────────────────────
+# kind<TAB>name<TAB>display. fzf only sends the words; ranking is the helper's.
+search_rows() {
+    [[ -n ${1// /} ]] || return 0
+    # shellcheck disable=SC2086 # the words of the query
+    "$NXD_CLI" --json --limit 40 search -- $1 2>/dev/null | jq -r --arg B "$B" --arg D "$D" --arg C "$C" --arg O "$O" --arg X "$X" '
+        (.packages[] | "package\t\(.name)\t\($C)pkg\($X)  \($B)\(.name)\($X)  \($D)\(.version)\($X)"),
+        (.options[] | "option\t\(.name)\t\($O)opt\($X)  \($B)\(.name)\($X)")'
+}
+search_preview() { # search_preview KIND NAME
+    [[ -n ${2:-} ]] || { printf 'Type a package (firefox, video editor) or an option (services.openssh, bluetooth).\n\nThe lists come from the NixOS channel of your release: about 12 MB, fetched the first time and every two weeks.\n'; return; }
+    "$NXD_CLI" --json --limit 40 search "${1}s" -- "$2" 2>/dev/null | jq -r --arg n "$2" --arg B "$B" --arg D "$D" --arg G "$G" --arg X "$X" '
+        (.packages // .options)[] | select(.name == $n) | "\($B)\(.name)\($X)  \($D)\(.version // .type)\($X)", "", .description, "",
+        "\($B)For your configuration\($X)", "\($G)\(.snippet)\($X)", "",
+        (if .version then "\($D)Try it without installing:  nix shell nixpkgs#\(.name)\($X)", "\($D)\(.homepage)\($X)"
+         else (if .default != "" then "\($D)Default:\($X) \(.default)" else empty end), (if .example != "" then "\($D)Example:\($X) \(.example)" else empty end), "\($D)\(.declared)\($X)" end)'
+}
+search_screen() {
+    fzf "${FZF_BASE[@]}" --disabled --with-nth 3 --no-sort --list-label ' Packages and options ' --input-label ' Search ' \
+        --ghost 'firefox, video editor, services.openssh' --header "$(header_cached)" --header-label ' System ' \
+        --footer "$(keys 'type=search' 'Enter=the line for your configuration' 'Esc/⌫=back')" \
+        --preview '$NXD_TUI _searchpv {1} {2}' --preview-label ' Details ' \
+        --bind 'change:reload(sleep 0.25; $NXD_TUI _search {q})' \
+        --bind 'enter:execute($NXD_TUI _searchpv {1} {2} | $NXD_TUI _pagein {2})' \
+        --bind 'backward-eof:abort' </dev/null >/dev/null
 }
 
 hash_flow() { # one prompt: the kind is judged from what you give
@@ -866,6 +908,7 @@ cmd_rows() { # label<TAB>display, one per saved command; Rebuild first
         printf '@rebuild:test\t%s⟳ Test build%s         %sbuild and activate until reboot%s\n' "$B" "$X" "$D" "$X"
         printf '@rebuild:dry-build\t%s⟳ Dry build%s          %swhat would be built and fetched%s\n' "$B" "$X" "$D" "$X"
     fi
+    printf '@pull\t%s↓ Pull config%s         %sbring in what is new on the remote%s\n' "$B" "$X" "$D" "$X"
     printf '@push\t%s↑ Commit all & push%s  %sgit add -A, commit and push your config repo%s\n' "$B" "$X" "$D" "$X"
     "$NXD_CLI" --json commands 2>/dev/null | jq -r --arg B "$B" --arg X "$X" --arg D "$D" '.[] | "\(.label)\t\($B)\(.label)\($X)  \($D)\(.cmd)\($X)"'
 }
@@ -875,6 +918,9 @@ cmd_preview() { # cmd_preview LABEL
         "$NXD_CLI" "${clr[@]}" --dry-run --yes rebuild "${1#@rebuild:}" 2>&1
         printf '\n%sLast rebuild%s %s(any front end; nixdatifier rebuild status)%s\n\n' "$B$Y" "$X" "$D" "$X"
         "$NXD_CLI" "${clr[@]}" --limit 8 rebuild status 2>&1
+    elif [[ $1 == @pull ]]; then
+        cli pull status
+        printf '\n%sEnter asks, then runs git pull --rebase --autostash. Rebuild afterwards to use what came in.%s\n' "$D" "$X"
     elif [[ $1 == @push ]]; then
         cli push status
         printf '\n%sEnter asks for a commit message, then runs git add -A, git commit and git push.%s\n' "$D" "$X"
@@ -1057,32 +1103,38 @@ hosts_screen() {
 # ── Home ────────────────────────────────────────────────────────────────────
 # key, icon, colour, title, description, what Enter does (the preview label)
 home_rows() {
-    item() { printf '%s\t%s%s%s  %s%-18s%s %s%s%s\t%s\n' "$1" "$3" "$2" "$X" "$B" "$4" "$X" "$D" "$5" "$X" "$6"; }
+    local group
+    # The same order as the window: its tabs first, then Tools, the store, the rest.
+    # The first row of each group carries its name.
+    group=''
+    item() { printf '%s\t%s%-9s%s %s%s%s  %s%-19s%s %s%s%s\t%s\n' "$1" "$D" "$group" "$X" "$3" "$2" "$X" "$B" "$4" "$X" "$D" "$5" "$X" "$6"; group=''; }
     item overview '❄' "$C" Overview 'the system at a glance' 'Enter: full screen'
-    item generations '◆' "$P" Generations 'browse, compare, switch, delete' 'Enter: open the generations'
-    item diff '±' "$P" 'What changed' 'newest generation vs previous' 'Enter: all package changes'
-    item compare '⇄' "$P" Compare 'pick any two generations' 'Enter: choose two to compare'
+    group=System
+    item generations '◆' "$P" Generations 'compare, switch, keep, delete' 'Enter: open the generations'
     item updates '↑' "$O" Updates 'flake inputs behind upstream' 'Enter: inputs, notes, update'
-    item rebuild '⟳' "$G" Rebuild 'switch, boot, test or dry build' 'Enter: pick how to rebuild'
+    item rebuild '⟳' "$G" 'Rebuild & push' 'rebuild, pull, push, your commands' 'Enter: pick what to run'
+    item persist '◐' "$C" 'Persistent folders' 'what survives a reboot' 'Enter: status, sizes, scan, cleanup'
     # Only with another machine to look at: with one, nothing about hosts shows.
     (($(host_count) > 1)) && item hosts '⌘' "$C" Hosts 'this machine and the others of your flake' 'Enter: pick the machine to look at'
-    item health '✚' "$G" Health 'release, reboot, units, caches' 'Enter: full screen'
+    group=Tools
+    item search '⌕' "$C" 'Find packages' 'search nixpkgs and NixOS options' 'Enter: type what you look for'
+    item health '✚' "$G" 'System health' 'release, reboot, units, caches' 'Enter: full screen'
     # Only with a scanner (vulnix, or cve_nix_run on): otherwise nothing changes.
     if "$NXD_CLI" --json cve status 2>/dev/null | jq -e '.scanner != ""' >/dev/null 2>&1; then
         item cve '⚠' "$R" Vulnerabilities 'known CVEs in the running system' 'Enter: scan and list them'
     fi
-    item disk '▤' "$C" 'Disk & clean up' 'store size, old generations, garbage, optimise' 'Enter: details or clean up'
-    item history '⟲' "$V" History 'what earlier changes did' 'Enter: every run with output'
+    item history '⟲' "$V" 'Rebuild history' 'what earlier changes did' 'Enter: every run with output'
+    item profiles '⊞' "$P" 'Your packages' 'your nix profile and Home Manager' 'Enter: install, upgrade, remove'
     item dev 'λ' "$V" 'Dev environments' 'direnv projects and their cache' 'Enter: projects'
-    item persist '◐' "$C" Impermanence 'what survives a reboot' 'Enter: status, sizes, scan, cleanup'
     item secrets '◇' "$O" Secrets 'sops/agenix names, never values' 'Enter: full screen'
-    item profiles '⊞' "$P" Profiles 'your packages, Home Manager and nix profile' 'Enter: install, upgrade, remove'
-    item info 'i' "$C" 'System info' 'host, version, uptime' 'Enter: full screen'
-    item doctor '✔' "$G" Doctor 'why a view is empty, and how to fix it' 'Enter: full screen'
     item hash '#' "$O" 'Hash calculator' 'fixed-output hash and SRI' 'Enter: paste what to hash'
-    item why '?' "$C" 'Why is this here?' 'what pulls a package into the system' 'Enter: type a package name'
+    group='Nix store'
+    item disk '▤' "$C" 'Disk & clean up' 'size, old generations, optimise' 'Enter: details or clean up'
+    item why '?' "$C" 'Why is this here?' 'what pulls a package in' 'Enter: type a package name'
+    group=More
+    item doctor '✔' "$G" Doctor 'why a view is empty, and the fix' 'Enter: full screen'
+    item settings '⚙' "$P" Settings 'paths, commands, checks, look' 'Enter: change them'
     item about '♥' "$P" 'About & support' 'the project, links, how to support it' 'Enter: full screen'
-    item settings '⚙' "$P" Settings 'paths, commands, update checks, look' 'Enter: change them'
     item quit '✕' "$D" Quit 'leave nixdatifier' 'Enter: quit'
 }
 home_preview() { # home_preview KEY
@@ -1125,6 +1177,7 @@ home_preview() { # home_preview KEY
             printf '\n%s%sCleaning up would%s %s(keeps the 5 newest generations and any younger than 14 days, never the running or booted one; then collects garbage)%s\n\n' "$B" "$Y" "$X" "$D" "$X"
             "$NXD_CLI" "${clr[@]}" --dry-run --yes clean 2>&1 | sed 's/^Nothing to delete\.$/No old generations to delete; garbage collection still frees what nothing uses./' ;;
         why) printf '%sEnter, then type a package name%s (zstd, btrfs-progs-6.19.1) or a /nix/store path.\n\nShows the chain from the system down to it and what pulls it in:\nenvironment.systemPackages, a service, Home Manager, /etc or the system itself.\n\n%sIn What changed and Compare, Ctrl-W asks the same for the highlighted package.%s\n' "$B" "$X" "$D" "$X" ;;
+        search) search_preview '' '' ;;
         hash) printf '%sEnter, then paste what to hash:%s\n\n  a URL                 https://example.org/file.tar.gz\n  a local file          ./result.zip\n  a store path          /nix/store/…\n  a GitHub revision     owner/repo/v1.2.3\n\n%sFor an archive that fetchzip unpacks, use: nixdatifier hash zip URL%s\n' "$B" "$X" "$D" "$X" ;;
         quit) printf '\n  %sSee you.%s\n' "$D" "$X" ;;
         *) cli "$1" ;;
@@ -1153,6 +1206,7 @@ home_enter() { # home_enter KEY
         persist) persist_screen ;;
         profiles) profile_screen ;;
         disk) disk_screen ;;
+        search) search_screen ;;
         hash) hash_flow ;;
         why) why_flow ;;
         cve) working 'Scanning for known vulnerabilities (the first scan downloads the NVD database: a few minutes)'; cli cve | page Vulnerabilities ;;
@@ -1160,7 +1214,7 @@ home_enter() { # home_enter KEY
     esac
 }
 home() {
-    fzf "${FZF_BASE[@]}" --with-nth 2 --no-sort --list-label ' nixdatifier ' --input-label ' Jump to ' \
+    fzf "${FZF_BASE[@]}" --with-nth 2 --no-sort --exact --list-label ' nixdatifier ' --input-label ' Jump to ' \
         --ghost 'type to jump · Enter opens · Esc quits · F1 keys' \
         --header "$(header_cached)" --header-label ' System ' \
         --footer "$(keys 'Enter=open' 'Esc=quit' 'Ctrl-R=refresh' 'Alt-K=commands' 'Alt-P=preview' "Alt-C=colour:$THEME" "Alt-L=layout:$LAYOUT" 'F1=keys')" \
@@ -1187,7 +1241,7 @@ help_text() {
     printf '\n%s%sGenerations%s\n\n' "$B" "$P" "$X"
     printf '  %-16s %s\n' 'Enter' 'package changes of that generation' 'Tab' 'mark; two marks compare each other' \
         'Ctrl-O' 'compare against previous / booted / next boot' 'Ctrl-S  Ctrl-B' 'switch now / boot next time' \
-        'Ctrl-D' 'delete the marked (or highlighted) generations'
+        'Alt-S' 'keep it: no cleanup deletes it (again to undo)' 'Ctrl-D' 'delete the marked (or highlighted) generations'
     printf '\n%s%sWhat changed%s\n\n' "$B" "$P" "$X"
     printf '  %-16s %s\n' 'Tab' 'All → Added → Removed → Changed' 'Alt-A R C 0' 'jump to a filter (or click it)' 'Enter' 'store paths of the package' 'Ctrl-W' 'why it is in the system'
     printf '\n%s%sUpdates%s\n\n' "$B" "$O" "$X"
@@ -1204,10 +1258,13 @@ numbered_menu() {
    1  Health            release, reboot needed, failed units
    2  Generations       what you can go back to
    3  Updates           flake inputs behind upstream
+   s  Search            nixpkgs packages and NixOS options (or type: search WORD)
    4  What changed      newest generation vs previous
    5  Switch            pick a generation to run now
    6  Clean up          old generations and garbage
    r  Rebuild           switch to your configuration (your rebuild command, else nh/nixos-rebuild)
+   g  Pull              bring in the remote's commits to your config
+   p  Push              commit and push your config
    7  Disk              store size, what GC could free
    8  Dev environments  direnv projects and their cache
    9  History           what earlier changes did
@@ -1217,7 +1274,8 @@ MENU
         read -r -p $'\n> ' reply || { echo; return 0; }
         case $reply in
             1) item=health ;; 2) item=generations ;; 3) item=updates ;; 4) item='diff' ;; 5) item=switch ;;
-            6) item=clean ;; r | R) item=rebuild ;; 7) item=disk ;; 8) item='dev list' ;; 9) item=history ;; d | D) item=doctor ;;
+            6) item=clean ;; r | R) item=rebuild ;; g | G) item=pull ;; p | P) item=push ;;
+            s | S) read -r -p 'search for: ' item; [[ -n $item ]] || continue; item="search $item" ;; 7) item=disk ;; 8) item='dev list' ;; 9) item=history ;; d | D) item=doctor ;;
             q | Q | quit | exit) return 0 ;;
             '') continue ;;
             *) item=$reply ;;
@@ -1255,6 +1313,7 @@ case ${1:-} in
     _profadd) prof_install ;;
     _cmdrows) cmd_rows ;;
     _cmdrun) if [[ $2 == @rebuild:* ]]; then act rebuild "${2#@rebuild:}"
+        elif [[ $2 == @pull ]]; then act pull
         elif [[ $2 == @push ]]; then push_flow
         else act run "$2"; fi ;;
     _cmdpv) cmd_preview "$2" ;;
@@ -1286,6 +1345,9 @@ case ${1:-} in
     _pagein) page "$2" ;;
     _act) act "${@:2}" ;;
     _gens) gen_rows ;;
+    _keep) keep_flow "$2" ;;
+    _search) search_rows "${@:2}" ;;
+    _searchpv) search_preview "$2" "$3" ;;
     _gendiff) gen_diff_preview "$2" ;;
     _compare) compare_open "${@:2}" ;;
     _opengen) open_generation "${@:2}" ;;

@@ -9,6 +9,9 @@ Item {
     property var storePathCache: ({})
     property var whyCache: ({})
     property var generationCounts: ({})
+    property var keptGenerations: ({})
+    property bool canKeep: true
+    signal keepRequested(int genNum, bool keep, string note)
     signal generationCountsRequested(int genNum)
     signal storePathRequested(var pkg)
     signal whyRequested(var pkg, bool all)
@@ -285,6 +288,10 @@ Item {
             delegate: GenerationDelegate {
                 referenceDate: timelineTab.referenceDate
                 changeCounts: timelineTab.generationCounts[modelData.number] || null
+                kept: timelineTab.keptGenerations[modelData.number] !== undefined
+                keptNote: timelineTab.keptGenerations[modelData.number] || ""
+                canKeep: timelineTab.canKeep
+                onKeepRequested: (genNum, keep, note) => timelineTab.keepRequested(genNum, keep, note)
                 storePathCache: timelineTab.storePathCache
                 whyCache: timelineTab.whyCache
                 onStorePathRequested: pkg => timelineTab.storePathRequested(pkg)

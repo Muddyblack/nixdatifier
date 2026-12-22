@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Usage: keep-generation list
+#        keep-generation add N [NOTE]
+#        keep-generation remove N
+#
+# Generations marked as good: nixdatifier never deletes them, whichever cleanup
+# is chosen. Kept per machine in $XDG_STATE_HOME/nixdatifier/kept-generations.tsv
+# as "N<TAB>store path<TAB>epoch<TAB>note". The store path tells a generation
+# apart from a later one that got the same number after a reinstall.
+#
+# list prints the rows whose generation still exists, newest first.
+# Exit codes: 2 bad arguments; 3 no such generation.
+set -uo pipefail
+profiles=/nix/var/nix/profiles
+file="${XDG_STATE_HOME:-$HOME/.local/state}/nixdatifier/kept-generations.tsv"
+
+list() {
+    local n path time note
+    [[ -f $file ]] || return 0
+    while IFS=$'\t' read -r n path time note; do
+        [[ $n =~ ^[1-9][0-9]*$ && $(readlink -f "$profiles/system-$n-link" 2>/dev/null) == "$path" ]] || continue
+        printf '%s\t%s\t%s\t%s\n' "$n" "$path" "$time" "$note"
+    done <"$file" | sort -t$'\t' -k1,1nr
+}
+save() { # save N [NEW ROW]: rewrites the file without N, plus the row
+    local rows tmp
+    mkdir -p "${file%/*}" || exit 1
+    exec 9>"$file.lock"
+    flock 9
+    rows=$(list | awk -F'\t' -v n="$1" '$1 != n')
+    tmp=$(mktemp "$file.XXXXXX") || exit 1
+    { [[ -z $rows ]] || printf '%s\n' "$rows"; [[ -z ${2:-} ]] || printf '%s\n' "$2"; } >"$tmp" && mv -f "$tmp" "$file"
+}
+
+mode=${1:-list} n=${2:-}
+[[ $mode == list || $n =~ ^[1-9][0-9]*$ ]] || { echo 'usage: keep-generation list | add N [NOTE] | remove N' >&2; exit 2; }
+case $mode in
+    list) list ;;
+    add)
+        path=$(readlink -e "$profiles/system-$n-link") || { echo "keep-generation: there is no generation $n" >&2; exit 3; }
+        note=$(tr -s '[:cntrl:]' ' ' <<<"${3:-}"); note=${note% }
+        save "$n" "$(printf '%s\t%s\t%s\t%s' "$n" "$path" "$(date +%s)" "${note:0:200}")"
+        ;;
+    remove) save "$n" ;;
+    *) exit 2 ;;
+esac

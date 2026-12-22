@@ -367,8 +367,18 @@ FocusScope {
                             font.pixelSize: UI.Theme.fontPx(10, view.fs)
                             elide: Text.ElideMiddle
                         }
+                        FailureCard {
+                            objectName: "rebuildFailure"
+                            visible: view.failed && !!failure
+                            Layout.fillWidth: true
+                            failure: view.progress ? view.progress.failure || null : null
+                            fs: view.fs
+                            textColor: view.textColor
+                            accentColor: view.accentColor
+                            onCopyRequested: text => view.copyRequested(text)
+                        }
                         Notice {
-                            visible: view.failed && !!view.progress && view.progress.error !== ""
+                            visible: view.failed && !!view.progress && !view.progress.failure && view.progress.error !== ""
                             Layout.fillWidth: true
                             glyph: "ic_warning"
                             tone: UI.Theme.changed
