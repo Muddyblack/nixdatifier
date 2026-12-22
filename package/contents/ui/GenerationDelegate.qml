@@ -9,6 +9,11 @@ Item {
     property var storePathCache: ({})
     property var whyCache: ({})
     property var changeCounts: null
+    // Marked as good: no cleanup deletes it. The note says why.
+    property bool kept: false
+    property string keptNote: ""
+    property bool canKeep: true
+    signal keepRequested(int genNum, bool keep, string note)
     property date referenceDate: new Date()
     signal storePathRequested(var pkg)
     signal whyRequested(var pkg, bool all)
@@ -151,10 +156,12 @@ Item {
     }
 
     readonly property var configDiff: configDiffCache[gen.number] || ({})
-    readonly property real headerH: Math.max(80 * fs, headerContents.implicitHeight + 16 * fs)
-    readonly property bool compactActions: generationHeader.width < 420 * fs
+    readonly property real headerH: Math.max((oneLine ? 41 : 56) * fs, headerContents.implicitHeight + 16 * fs)
+    // Wide and closed: number, date, kernel and counts share one line.
+    readonly property bool oneLine: !isExpanded && generationHeader.width >= 440 * fs
+    readonly property bool compactActions: generationHeader.width < 470 * fs
     readonly property real nodeX: 14
-    readonly property real nodeY: 8 * fs + headerTopRow.height / 2
+    readonly property real nodeY: 8 * fs + headerTools.height / 2
     readonly property string kernelLabel: {
         const value = details.kernelVer || "";
         if (!value)
@@ -202,8 +209,8 @@ Item {
         }
         Rectangle {
             x: 30
-            width: Math.max(0, parent.width - 36)
-            height: parent.height - 4
+            width: Math.max(0, parent.width - 30)
+            height: parent.height - 3
             radius: 10
             color: genDelegate.isExpanded ? UI.Theme.wash(genDelegate.accentColor, .055) : hover.hovered ? "#08ffffff" : "transparent"
             border.color: genDelegate.isExpanded ? UI.Theme.wash(genDelegate.accentColor, .2) : "transparent"
@@ -214,7 +221,7 @@ Item {
         Item {
             id: generationHeader
             x: 39
-            width: Math.max(0, parent.width - 50)
+            width: Math.max(0, parent.width - 45)
             height: genDelegate.headerH
             // Under the content so action buttons get their own clicks.
             MouseArea {
@@ -235,21 +242,27 @@ Item {
                         genDelegate.selectGen(genDelegate.gen.number);
                 }
             }
-            ColumnLayout {
+            GridLayout {
                 id: headerContents
+                columns: 3
+                columnSpacing: 14
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.topMargin: 8 * genDelegate.fs
-                spacing: 5 * genDelegate.fs
+                rowSpacing: 3 * genDelegate.fs
                 RowLayout {
-                    id: headerTopRow
-                    Layout.fillWidth: true
+                    Layout.row: 0
+                    Layout.column: 0
+                    Layout.columnSpan: genDelegate.oneLine ? 1 : 2
+                    Layout.fillWidth: !genDelegate.oneLine
+                    // The same width in every row, so dates line up.
+                    Layout.preferredWidth: genDelegate.oneLine ? 124 * genDelegate.fs : -1
                     spacing: 7
                     Text {
                         text: "#" + genDelegate.gen.number
                         color: genDelegate.gen.booted || genDelegate.gen.active ? genDelegate.statusColor : genDelegate.textColor
-                        font.pixelSize: 12 * genDelegate.fs
+                        font.pixelSize: 13 * genDelegate.fs
                         font.weight: Font.Medium
                     }
                     Rectangle {
@@ -263,12 +276,33 @@ Item {
                             anchors.centerIn: parent
                             text: genDelegate.gen.booted ? qsTr("Booted") : qsTr("Next boot")
                             color: genDelegate.statusColor
-                            font.pixelSize: 9 * genDelegate.fs
+                            font.pixelSize: 10 * genDelegate.fs
                         }
+                    }
+                    UI.Icon {
+                        objectName: "keptMark-" + genDelegate.gen.number
+                        visible: genDelegate.kept
+                        source: genDelegate.svg("ic_star")
+                        implicitWidth: 14
+                        implicitHeight: 14
+                        isMask: true
+                        color: UI.Theme.changed
+                        HoverHandler {
+                            id: keptHover
+                        }
+                        ToolTip.visible: keptHover.hovered
+                        ToolTip.text: genDelegate.keptNote ? qsTr("Kept: %1").arg(genDelegate.keptNote) : qsTr("Kept: no cleanup deletes it")
                     }
                     Item {
                         Layout.fillWidth: true
                     }
+                }
+                RowLayout {
+                    id: headerTools
+                    Layout.row: 0
+                    Layout.column: 2
+                    Layout.alignment: Qt.AlignRight
+                    spacing: 7
                     RowLayout {
                         id: headerActions
                         visible: genDelegate.isExpanded
@@ -282,7 +316,7 @@ Item {
                             primary: true
                             accent: genDelegate.accentColor
                             implicitHeight: 25 * genDelegate.fs
-                            font.pixelSize: 9 * genDelegate.fs
+                            font.pixelSize: 10 * genDelegate.fs
                             enabled: !genDelegate.isBusy
                             onClicked: genDelegate.requestAction(genDelegate.gen.number, "switch")
                         }
@@ -294,7 +328,7 @@ Item {
                             primary: true
                             accent: UI.Theme.changed
                             implicitHeight: 25 * genDelegate.fs
-                            font.pixelSize: 9 * genDelegate.fs
+                            font.pixelSize: 10 * genDelegate.fs
                             enabled: !genDelegate.isBusy
                             onClicked: genDelegate.requestAction(genDelegate.gen.number, "rollback")
                         }
@@ -303,45 +337,22 @@ Item {
                             visible: genDelegate.showDeleteButton
                             text: genDelegate.compactActions ? "" : qsTr("Delete")
                             glyph: genDelegate.svg("ic_delete")
-                            tip: genDelegate.gen.active || genDelegate.gen.booted ? qsTr("The booted and next-boot generations are protected") : qsTr("Delete generation #%1").arg(genDelegate.gen.number)
+                            tip: genDelegate.gen.active || genDelegate.gen.booted ? qsTr("The booted and next-boot generations are protected") : genDelegate.kept ? qsTr("Kept: remove the star to delete it") : qsTr("Delete generation #%1").arg(genDelegate.gen.number)
                             primary: true
                             accent: UI.Theme.negative
                             implicitHeight: 25 * genDelegate.fs
-                            font.pixelSize: 9 * genDelegate.fs
-                            enabled: !genDelegate.isBusy && !genDelegate.gen.active && !genDelegate.gen.booted
+                            font.pixelSize: 10 * genDelegate.fs
+                            enabled: !genDelegate.isBusy && !genDelegate.gen.active && !genDelegate.gen.booted && !genDelegate.kept
                             onClicked: genDelegate.requestAction(genDelegate.gen.number, "delete")
                         }
                     }
-                    Row {
-                        objectName: "generationChanges-" + genDelegate.gen.number
-                        visible: !genDelegate.isExpanded || generationHeader.width > 480 * genDelegate.fs
-                        spacing: 6
-                        Text {
-                            visible: !genDelegate.changeSummary
-                            text: genDelegate.changeCounts && genDelegate.changeCounts.status === "loading" ? "…" : "—"
-                            color: UI.Theme.muted
-                            font.pixelSize: 10 * genDelegate.fs
-                        }
-                        Repeater {
-                            model: genDelegate.changeBadgeModel
-                            Text {
-                                required property var modelData
-                                text: modelData.text
-                                color: modelData.color
-                                font.pixelSize: 9 * genDelegate.fs
-                            }
-                        }
-                        HoverHandler {
-                            id: countsHover
-                        }
-                        ToolTip.visible: countsHover.hovered
-                        ToolTip.text: genDelegate.changeTip
-                    }
-
                     UI.ActionButton {
                         objectName: "openGeneration-" + genDelegate.gen.number
                         visible: !detailWindow.visible
                         glyph: genDelegate.svg("ic_external")
+                        flatStyle: true
+                        // Quiet until the row is pointed at; the place stays reserved.
+                        opacity: genDelegate.isExpanded || hover.hovered || activeFocus ? 1 : 0
                         tip: qsTr("Open in larger window")
                         implicitHeight: 25 * genDelegate.fs
                         onClicked: {
@@ -349,6 +360,31 @@ Item {
                                 genDelegate.selectGen(genDelegate.gen.number);
                             detailWindow.open();
                         }
+                    }
+                    Row {
+                        objectName: "generationChanges-" + genDelegate.gen.number
+                        visible: !genDelegate.isExpanded || generationHeader.width > 560 * genDelegate.fs
+                        spacing: 6
+                        Text {
+                            visible: !genDelegate.changeSummary
+                            text: genDelegate.changeCounts && genDelegate.changeCounts.status === "loading" ? "…" : "—"
+                            color: UI.Theme.muted
+                            font.pixelSize: 11 * genDelegate.fs
+                        }
+                        Repeater {
+                            model: genDelegate.changeBadgeModel
+                            Text {
+                                required property var modelData
+                                text: modelData.text
+                                color: modelData.color
+                                font.pixelSize: 10 * genDelegate.fs
+                            }
+                        }
+                        HoverHandler {
+                            id: countsHover
+                        }
+                        ToolTip.visible: countsHover.hovered
+                        ToolTip.text: genDelegate.changeTip
                     }
                     UI.DisclosureButton {
                         objectName: "toggleGeneration-" + genDelegate.gen.number
@@ -359,22 +395,28 @@ Item {
                         onClicked: genDelegate.isExpanded ? genDelegate.collapseGen() : genDelegate.selectGen(genDelegate.gen.number)
                     }
                 }
-                Text {
-                    Layout.fillWidth: true
-                    objectName: "generationDate-" + genDelegate.gen.number
-                    text: genDelegate.friendlyTimestamp(genDelegate.gen.timestamp, genDelegate.referenceDate)
-                    color: UI.Theme.muted
-                    font.pixelSize: 10 * genDelegate.fs
-                    elide: Text.ElideRight
-                    HoverHandler {
-                        id: dateHover
-                    }
-                    ToolTip.visible: dateHover.hovered
-                    ToolTip.text: genDelegate.gen.timestamp || ""
-                }
                 Flow {
+                    Layout.row: genDelegate.oneLine ? 0 : 1
+                    Layout.column: genDelegate.oneLine ? 1 : 0
+                    Layout.columnSpan: genDelegate.oneLine ? 1 : 3
                     Layout.fillWidth: true
-                    spacing: 6
+                    // On one line, what does not fit is left out rather than wrapped.
+                    Layout.preferredHeight: genDelegate.oneLine ? dateLabel.height : implicitHeight
+                    clip: genDelegate.oneLine
+                    spacing: 14
+                    Text {
+                        id: dateLabel
+                        objectName: "generationDate-" + genDelegate.gen.number
+                        width: genDelegate.oneLine ? Math.max(98 * genDelegate.fs, implicitWidth) : implicitWidth
+                        text: genDelegate.friendlyTimestamp(genDelegate.gen.timestamp, genDelegate.referenceDate)
+                        color: UI.Theme.muted
+                        font.pixelSize: 11 * genDelegate.fs
+                        HoverHandler {
+                            id: dateHover
+                        }
+                        ToolTip.visible: dateHover.hovered
+                        ToolTip.text: genDelegate.gen.timestamp || ""
+                    }
                     Repeater {
                         model: [
                             {
@@ -388,25 +430,20 @@ Item {
                                 kind: "nixos"
                             }
                         ]
-                        Rectangle {
+                        Item {
                             id: spec
                             required property var modelData
                             objectName: modelData.kind + "Badge-" + genDelegate.gen.number
                             visible: modelData.value !== ""
-                            width: Math.min(generationHeader.width, specLabel.implicitWidth + 16)
-                            height: 23 * genDelegate.fs
-                            color: "#0991bcff"
-                            border.color: "#1491bcff"
-                            radius: 5
+                            width: Math.min(generationHeader.width, specLabel.implicitWidth)
+                            height: specLabel.implicitHeight
                             Text {
                                 id: specLabel
                                 anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
                                 text: spec.modelData.label
                                 textFormat: Text.PlainText
-                                color: "#c7d6e8"
-                                font.pixelSize: 10 * genDelegate.fs
+                                color: UI.Theme.faint
+                                font.pixelSize: 11 * genDelegate.fs
                                 verticalAlignment: Text.AlignVCenter
                                 elide: Text.ElideRight
                             }
@@ -437,21 +474,53 @@ Item {
                 visible: genDelegate.isLoadingDetails && (!genDelegate.details.diff || !!genDelegate.details.partial)
                 text: qsTr("Loading generation details…")
                 color: genDelegate.accentColor
-                font.pixelSize: genDelegate.fpx(9)
+                font.pixelSize: genDelegate.fpx(10)
             }
             RowLayout {
                 Layout.fillWidth: true
                 Text {
                     Layout.fillWidth: true
+                    elide: Text.ElideRight
                     text: genDelegate.details.closureBytes ? qsTr("Closure size: %1").arg(UI.Theme.formatBytes(genDelegate.details.closureBytes)) : ""
                     color: UI.Theme.muted
-                    font.pixelSize: genDelegate.fpx(8)
+                    font.pixelSize: genDelegate.fpx(10)
                 }
                 UI.ActionButton {
                     text: genDelegate.diffMode === "prev" ? qsTr("vs. previous") : qsTr("vs. booted")
                     tip: qsTr("Change comparison baseline")
                     onClicked: genDelegate.diffModeToggle(genDelegate.gen.number)
                 }
+                UI.ActionButton {
+                    objectName: "keep-" + genDelegate.gen.number
+                    visible: genDelegate.canKeep
+                    text: genDelegate.compactActions ? "" : genDelegate.kept ? qsTr("Kept") : qsTr("Keep")
+                    tip: genDelegate.kept ? qsTr("Stop keeping it, so a cleanup may delete it") : qsTr("Mark it as good: no cleanup in Nixdatifier deletes it")
+                    glyph: genDelegate.svg("ic_star")
+                    primary: genDelegate.kept
+                    accent: UI.Theme.changed
+                    onClicked: genDelegate.keepRequested(genDelegate.gen.number, !genDelegate.kept, "")
+                }
+                UI.ActionButton {
+                    text: genDelegate.compactActions ? "" : qsTr("Compare with…")
+                    tip: qsTr("Compare with another generation")
+                    glyph: genDelegate.svg("ic_outline_compare")
+                    onClicked: compareMenu.popup()
+                }
+            }
+            FieldInput {
+                objectName: "keptNote-" + genDelegate.gen.number
+                Layout.fillWidth: true
+                visible: genDelegate.kept && genDelegate.canKeep
+                placeholderText: qsTr("Why keep it? For example: last one before the new kernel")
+                Accessible.name: qsTr("Note for this generation")
+                accent: genDelegate.accentColor
+                textColor: genDelegate.textColor
+                fs: genDelegate.fs
+                readonly property string saved: genDelegate.keptNote
+                onSavedChanged: text = saved
+                Component.onCompleted: text = saved
+                onEditingFinished: if (genDelegate.kept && text.trim() !== saved)
+                    genDelegate.keepRequested(genDelegate.gen.number, true, text.trim())
             }
             PackageList {
                 storePathCache: genDelegate.storePathCache
@@ -483,17 +552,7 @@ Item {
                     text: genDelegate.configDiff.diff || genDelegate.configDiff.message || qsTr("No configuration changes")
                     color: genDelegate.textColor
                     font.family: UI.Theme.fixedWidthFont.family
-                    font.pixelSize: genDelegate.fpx(8)
-                }
-            }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 6
-                UI.ActionButton {
-                    text: qsTr("Compare with…")
-                    glyph: genDelegate.svg("ic_diff")
-                    primary: true
-                    onClicked: compareMenu.popup()
+                    font.pixelSize: genDelegate.fpx(10)
                 }
             }
         }
@@ -526,10 +585,16 @@ Item {
             onTriggered: genDelegate.requestAction(genDelegate.gen.number, "rollback")
         }
         MenuItem {
+            text: genDelegate.kept ? qsTr("Stop keeping it") : qsTr("Keep it")
+            visible: genDelegate.canKeep
+            height: visible ? implicitHeight : 0
+            onTriggered: genDelegate.keepRequested(genDelegate.gen.number, !genDelegate.kept, "")
+        }
+        MenuItem {
             text: qsTr("Delete generation")
             visible: genDelegate.showDeleteButton
             height: visible ? implicitHeight : 0
-            enabled: !genDelegate.isBusy && !genDelegate.gen.active && !genDelegate.gen.booted
+            enabled: !genDelegate.isBusy && !genDelegate.gen.active && !genDelegate.gen.booted && !genDelegate.kept
             onTriggered: genDelegate.requestAction(genDelegate.gen.number, "delete")
         }
         MenuItem {

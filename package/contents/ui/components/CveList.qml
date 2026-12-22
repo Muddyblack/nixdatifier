@@ -46,7 +46,7 @@ ColumnLayout {
                     text: row.modelData.name
                     textFormat: Text.PlainText
                     color: list.textColor
-                    font.pixelSize: UI.Theme.fontPx(10, list.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, list.fs)
                     elide: Text.ElideRight
                     Layout.maximumWidth: list.width * 0.6
                 }
@@ -55,7 +55,7 @@ ColumnLayout {
                     text: row.modelData.version || ""
                     textFormat: Text.PlainText
                     color: UI.Theme.muted
-                    font.pixelSize: UI.Theme.fontPx(9, list.fs)
+                    font.pixelSize: UI.Theme.fontPx(10, list.fs)
                     elide: Text.ElideRight
                 }
             }
@@ -80,7 +80,7 @@ ColumnLayout {
                             text: chip.modelData.id + "  " + (chip.modelData.score ? chip.modelData.score : list.severityText(chip.modelData.severity)) + (chip.modelData.whitelisted ? "  ·  " + qsTr("whitelisted") : "")
                             textFormat: Text.PlainText
                             color: chip.tone
-                            font.pixelSize: UI.Theme.fontPx(9, list.fs)
+                            font.pixelSize: UI.Theme.fontPx(10, list.fs)
                         }
                         HoverHandler {
                             id: chipHover
@@ -102,7 +102,7 @@ ColumnLayout {
         text: list.showAll ? qsTr("Show fewer") : qsTr("Show all %1").arg(list.packages.length)
         flatStyle: true
         implicitHeight: 22 * list.fs
-        font.pixelSize: 9 * list.fs
+        font.pixelSize: 10 * list.fs
         onClicked: list.showAll = !list.showAll
     }
 }

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import "../shared" as UI
 
@@ -44,8 +43,8 @@ Rectangle {
     Layout.topMargin: 6
     implicitHeight: column.implicitHeight + 16
     radius: 9
-    color: "#03ffffff"
-    border.color: "#0effffff"
+    color: UI.Theme.card
+    border.color: UI.Theme.line
 
     // One pulse for all loading rows; it only runs while some row is loading.
     property real pulse: 1
@@ -125,7 +124,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.leftMargin: 6
                 spacing: 8
-                CheckBox {
+                UI.CheckMark {
                     objectName: "sectionSelect-" + row.modelData.input
                     visible: !row.pending
                     checked: !!section.selected[row.modelData.input]
@@ -135,17 +134,17 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     text: row.modelData.input
-                    color: "#91a4bd"
+                    color: UI.Theme.muted
                     opacity: row.hidden ? 0.55 : 1
-                    font.pixelSize: 11 * section.fs
+                    font.pixelSize: 12 * section.fs
                     font.strikeout: row.hidden
                     elide: Text.ElideRight
                 }
                 Text {
                     text: row.pending ? qsTr("checking…") : row.failed ? qsTr("could not check") : row.modelData.detail || ""
-                    color: row.pending ? section.accentColor : row.failed ? UI.Theme.negative : "#7f8ba0"
+                    color: row.pending ? section.accentColor : row.failed ? UI.Theme.negative : UI.Theme.faint
                     opacity: row.pending ? section.pulse : row.hidden ? 0.55 : 1
-                    font.pixelSize: 9 * section.fs
+                    font.pixelSize: 10 * section.fs
                 }
                 UI.ActionButton {
                     objectName: (section.mode === "hide" ? "hide-" : "resume-") + row.modelData.input

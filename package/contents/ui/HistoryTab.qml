@@ -47,6 +47,8 @@ Item {
     UI.ScrollView {
         id: scroll
         anchors.fill: parent
+        anchors.rightMargin: -12
+        gutter: 12
         clip: true
         contentWidth: availableWidth
         ColumnLayout {
@@ -67,7 +69,7 @@ Item {
                     tip: qsTr("Clear rebuild history")
                     flatStyle: true
                     implicitHeight: 27
-                    font.pixelSize: UI.Theme.fontPx(10, historyTab.fs)
+                    font.pixelSize: UI.Theme.fontPx(11, historyTab.fs)
                     visible: historyTab.actionHistory.length > 0
                     onClicked: historyTab.clearHistoryRequested()
                 }
@@ -116,8 +118,8 @@ Item {
                 Layout.topMargin: 25
                 visible: !historyTab.isLoadingHistory && historyTab.actionHistory.length === 0
                 text: qsTr("The output of switches, rollbacks, deletions, cleanups, and flake updates shows up here, so you can read it after the notification is gone.")
-                color: "#91a4bd"
-                font.pixelSize: UI.Theme.fontPx(11, historyTab.fs)
+                color: UI.Theme.muted
+                font.pixelSize: UI.Theme.fontPx(12, historyTab.fs)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 lineHeight: 1.5

@@ -122,6 +122,7 @@ To remove: `kpackagetool6 -t Plasma/Applet -r org.muddyblack.nixosGenerationExpl
 | `nix-env`, `nix-collect-garbage` | Generation switching, deletion, and cleanup |
 | `pkexec` (polkit) | Privilege escalation for generation actions and cleanup |
 | `jq`, `git` | Flake input checks, homepage lookup, history, configuration diffs |
+| `curl` | Update checks and the package and option lists for search |
 | `flock`, `ionice` (util-linux) | Operation lock and low-priority store measurement |
 | `inotifywait` (inotify-tools) | *Optional:* instant sync between widget instances |
 | `notify-send` (libnotify) | *Optional:* desktop notifications |

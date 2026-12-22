@@ -18,7 +18,7 @@ AbstractButton {
     Accessible.name: text
     Accessible.description: selected ? qsTr("Selected") : ""
     background: Rectangle {
-        color: tab.hovered ? "#04ffffff" : "transparent"
+        color: tab.hovered ? Theme.card : "transparent"
         Rectangle {
             objectName: "selectionUnderline"
             anchors.left: parent.left
@@ -44,7 +44,7 @@ AbstractButton {
         Text {
             text: tab.text
             color: tab.selected ? tab.accent : Theme.muted
-            font.pixelSize: 11 * tab.scaleFactor
+            font.pixelSize: 12 * tab.scaleFactor
         }
         Rectangle {
             visible: tab.count >= 0
@@ -57,7 +57,7 @@ AbstractButton {
                 anchors.centerIn: parent
                 text: tab.count
                 color: tab.accent
-                font.pixelSize: 9 * tab.scaleFactor
+                font.pixelSize: 10 * tab.scaleFactor
             }
         }
     }

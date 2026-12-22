@@ -36,6 +36,8 @@ Item {
     UI.ScrollView {
         id: scroll
         anchors.fill: parent
+        anchors.rightMargin: -12
+        gutter: 12
         clip: true
         contentWidth: availableWidth
         ColumnLayout {
@@ -149,7 +151,7 @@ Item {
                     required property string modelData
                     Layout.fillWidth: true
                     glyph: "ic_secrets"
-                    iconColor: secretsTab.sourcePlaintext ? UI.Theme.negative : "#93a5be"
+                    iconColor: secretsTab.sourcePlaintext ? UI.Theme.negative : UI.Theme.muted
                     title: modelData
                     detail: secretsTab.source.path.split("/").pop()
                     textColor: secretsTab.textColor

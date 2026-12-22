@@ -1863,7 +1863,7 @@ class Cli(HelperCase):
         tools = self.root / "tools"
         shutil.copytree(HELPERS, tools)
         self.profiles = self.root / "profiles"
-        for name in ("nixdatifier", "generations", "gen-summaries", "why", "doctor"):
+        for name in ("nixdatifier", "generations", "gen-summaries", "why", "doctor", "keep-generation"):
             path = tools / name
             path.write_text(
                 path.read_text()
@@ -1873,6 +1873,7 @@ class Cli(HelperCase):
         self.cli = str(tools / "nixdatifier")
         self.env["XDG_CONFIG_HOME"] = str(self.root / "config")
         self.env.pop("NIXDATIFIER_CONFIG", None)
+        self.env["XDG_STATE_HOME"] = str(self.root / "state")
         self.profiles.mkdir()
         for number in (1, 2, 3):
             store = self.root / f"store{number}"
@@ -1899,6 +1900,40 @@ class Cli(HelperCase):
         self.assertEqual(rows[0]["nixosVersion"], "25.05.3")
         limited = json.loads(self.cli_run("--json", "--limit", "1", "generations").stdout)
         self.assertEqual(len(limited), 1)
+
+    def test_kept_generation_survives_every_cleanup(self):
+        kept = json.loads(self.cli_run("--json", "keep", "1", "last", "good", "one").stdout)
+        self.assertEqual((kept["generation"], kept["kept"]), (1, True))
+        rows = json.loads(self.cli_run("--json", "generations").stdout)
+        self.assertEqual([(r["number"], r["kept"], r["note"]) for r in rows][-1], (1, True, "last good one"))
+        refused = self.cli_run("--yes", "--priv", "none", "delete", "1")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("keep rm 1", refused.stderr)
+        self.cli_run("--yes", "--priv", "none", "delete", "--keep", "1")
+        self.assertFalse(self.calls.exists(), "2 is booted and 1 is kept: nothing to delete")
+        # The other profile is cleaned the usual way; the system one never by "old".
+        other = self.profiles / "per-user" / "me"
+        other.mkdir(parents=True)
+        (other / "profile-1-link").symlink_to(self.root / "store1")
+        (other / "profile").symlink_to("profile-1-link")
+        result = self.cli_run("--yes", "--priv", "none", "gc", "--all")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls.read_text()
+        self.assertIn(f"nix-env --profile {other}/profile --delete-generations old", calls)
+        self.assertNotIn(f"--profile {self.profiles}/system ", calls)
+        self.assertIn("nix-collect-garbage \n", calls)
+        self.assertNotIn("nix-collect-garbage -d", calls)
+        self.cli_run("keep", "rm", "1")
+        self.assertEqual(json.loads(self.cli_run("--json", "keep").stdout), [])
+        self.cli_run("--yes", "--priv", "none", "gc", "--all")
+        self.assertIn("nix-collect-garbage -d", self.calls.read_text())
+
+    def test_kept_mark_follows_the_generation_not_its_number(self):
+        self.cli_run("keep", "1")
+        (self.profiles / "system-1-link").unlink()
+        (self.profiles / "system-1-link").symlink_to(self.root / "store3")
+        self.assertEqual(json.loads(self.cli_run("--json", "keep").stdout), [])
+        self.assertEqual(self.cli_run("keep", "9").returncode, 1)
 
     def test_booted_specialisation_counts_as_its_generation(self):
         # Booting <generation>/specialisation/<name> must not leave the newest generation "next boot" (#56).
@@ -2597,6 +2632,167 @@ class Cli(HelperCase):
         self.assertIn("fixed       CVE-2026-1  critical 9.8  openssl 3.6.5 → 3.6.6", text)
 
 
+class Search(HelperCase):
+    """tools/sh/search against a channel made of two small files."""
+
+    def setUp(self):
+        super().setUp()
+        channel = self.root / "channels" / "nixos-test"
+        channel.mkdir(parents=True)
+
+        def package(description, version, **meta):
+            return {"meta": {"available": True, "description": description, **meta}, "name": "x", "version": version}
+
+        packages = {
+            "firefox": package('A "quoted" browser \\\\ C:\\\\', "1.0", homepage="https://a.example"),
+            "firefox-esr": package("Web browser", "0.9", homepage=["https://b.example", "https://c.example"]),
+            "emacsPackages.firefox": package("Emacs", "3"),
+            "kdenlive": package("Free video editor", "25"),
+        }
+        text = json.dumps({"packages": packages, "version": 2}, separators=(",", ":"), sort_keys=True)
+        (channel / "packages.json.br").write_text(text)
+        option = {"declarations": ["nixos/x.nix"], "loc": [], "readOnly": False}
+        options = {
+            "hardware.bluetooth.enable": {**option, "type": "boolean", "description": "Bluetooth\nsupport."},
+            "services.x.bluetoothName": {
+                **option,
+                "type": "string",
+                "description": "Name",
+                "example": {"_type": "literalExpression", "text": '"me"'},
+            },
+        }
+        (channel / "options.json.br").write_text(json.dumps(options))
+        self.channel = channel
+        self.env.update(
+            NIXDATIFIER_CHANNELS_URL=f"file://{self.root}/channels", NIXDATIFIER_SEARCH_CHANNEL="nixos-test"
+        )
+
+    def find(self, kind, *words, limit="10"):
+        result = self.run_helper("search", kind, limit, *words)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_packages_best_match_first(self):
+        rows = self.find("packages", "Firefox")
+        self.assertEqual([r["name"] for r in rows], ["firefox", "firefox-esr", "emacsPackages.firefox"])
+        self.assertEqual(rows[0]["description"], 'A "quoted" browser \\\\ C:\\\\')
+        self.assertEqual([r["version"] for r in rows], ["1.0", "0.9", "3"])
+        self.assertEqual([r["homepage"] for r in rows], ["https://a.example", "https://b.example", ""])
+        self.assertEqual(rows[0]["snippet"], "environment.systemPackages = [ pkgs.firefox ];")
+        self.assertEqual([r["name"] for r in self.find("packages", "editor", "video")], ["kdenlive"])
+        self.assertEqual(self.find("packages", "editor", "nothing"), [])
+        self.assertEqual(len(self.find("packages", "firefox", limit="1")), 1)
+
+    def test_options_come_with_a_line_to_paste(self):
+        rows = self.find("options", "bluetooth")
+        self.assertEqual(rows[0]["snippet"], "hardware.bluetooth.enable = true;")
+        self.assertEqual(rows[0]["description"], "Bluetooth support.")
+        self.assertEqual(rows[1]["snippet"], 'services.x.bluetoothName = "me";')
+
+    def test_list_is_kept_and_a_failed_fetch_says_so(self):
+        self.find("packages", "firefox")
+        (self.channel / "packages.json.br").unlink()
+        self.assertEqual(len(self.find("packages", "firefox")), 3)
+        (self.channel / "options.json.br").unlink()
+        failed = self.run_helper("search", "options", "5", "x")
+        self.assertEqual(failed.returncode, 3)
+        self.assertIn("could not fetch", failed.stderr)
+
+    def test_cli_formats(self):
+        def cli(*args):
+            return subprocess.run(
+                [str(HELPERS / "nixdatifier"), *args],
+                env=self.env,
+                text=True,
+                capture_output=True,
+                timeout=15,
+                check=False,
+            )
+
+        both = json.loads(cli("--json", "search", "bluetooth").stdout)
+        self.assertEqual((len(both["packages"]), len(both["options"])), (0, 2))
+        self.assertEqual(
+            cli("--plain", "search", "packages", "kdenlive").stdout, "package\tkdenlive\t25\tFree video editor\n"
+        )
+        self.assertIn("pkgs.kdenlive", cli("search", "video").stdout)
+        self.assertEqual(cli("search").returncode, 2)
+
+
+class ExplainFailure(HelperCase):
+    """tools/sh/explain-failure: the cause of a failed rebuild, out of its log."""
+
+    def explain(self, log, code="1"):
+        result = subprocess.run(
+            [str(HELPERS / "explain-failure"), code],
+            input=log,
+            env=self.env,
+            text=True,
+            capture_output=True,
+            timeout=15,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_failed_build_names_the_package_not_what_needed_it(self):
+        old = self.explain(
+            "error: builder for '/nix/store/abc-foo-1.2.drv' failed with exit code 2;\n"
+            "       last 2 log lines:\n       > cc x.c\n       > x.c:3: nope\n"
+            "       For full logs, run 'nix log /nix/store/abc-foo-1.2.drv'.\n"
+            "error: 1 dependencies of derivation '/nix/store/zzz-system.drv' failed to build\n"
+        )
+        self.assertEqual((old["kind"], old["package"]), ("build", "foo-1.2"))
+        self.assertEqual(old["lines"], ["cc x.c", "x.c:3: nope"])
+        self.assertEqual(old["command"], "nix log /nix/store/abc-foo-1.2.drv")
+        new = self.explain(
+            "error: Cannot build '/nix/store/zzz-system.drv'.\n       Reason: 1 dependency failed.\n"
+            "error: Cannot build '/nix/store/abc-foo-1.2.drv'.\n       Reason: builder failed with exit code 1.\n"
+            "       Last 1 log lines:\n       > boom\n"
+        )
+        self.assertEqual((new["package"], new["lines"]), ("foo-1.2", ["boom"]))
+
+    def test_evaluation_error_points_into_the_configuration(self):
+        got = self.explain(
+            "error:\n       … while calling the 'head' builtin\n         at /nix/store/xx-source/lib/a.nix:1:2:\n\n"
+            "       error: undefined variable 'firefxo'\n       at /nix/store/yy-source/hosts/pc.nix:12:5:\n"
+            "           12|     firefxo\n"
+        )
+        self.assertEqual((got["kind"], got["title"]), ("evaluation", "undefined variable 'firefxo'"))
+        self.assertEqual(got["location"], "hosts/pc.nix:12:5")
+
+    def test_common_causes(self):
+        cases = {
+            "hash": "error: hash mismatch in fixed-output derivation '/nix/store/a-src.drv':\n"
+            "  specified: sha256-AAA=\n     got:    sha256-BBB=\n",
+            "refused": "error: Package \u2018steam-1\u2019 in /nix/store/a-source/x.nix:5 has an unfree license, refusing to evaluate.\n",
+            "assertion": "error:\n  Failed assertions:\n  - A and B conflict\n",
+            "units": "activating the configuration...\nwarning: the following units failed: nginx.service\n",
+            "space": "error: writing to file: No space left on device\n",
+            "untracked": "error: path '/nix/store/a-source/new.nix' does not exist\n",
+            "network": "error: unable to download 'https://x': Could not resolve host\n",
+            "permission": "sudo: a password is required\n",
+            "unknown": "something else\n",
+        }
+        for kind, log in cases.items():
+            with self.subTest(kind):
+                got = self.explain(log)
+                self.assertEqual(got["kind"], kind)
+                self.assertTrue(got["title"])
+        self.assertEqual(self.explain(cases["hash"])["command"], "sha256-BBB=")
+        self.assertEqual(self.explain(cases["units"])["command"], "systemctl status nginx.service")
+        self.assertEqual(self.explain("", "130")["kind"], "stopped")
+
+    def test_progress_carries_the_cause_only_after_a_failure(self):
+        run = self.run_helper(
+            "rebuild", "exec", "switch", "nh", "x", "--", "bash", "-c", "echo 'error: bad thing'; exit 1"
+        )
+        self.assertEqual(run.returncode, 1)
+        state = json.loads(self.run_helper("rebuild", "progress").stdout)
+        self.assertEqual(state["failure"]["title"], "bad thing")
+        self.run_helper("rebuild", "exec", "switch", "nh", "x", "--", "true")
+        self.assertIsNone(json.loads(self.run_helper("rebuild", "progress").stdout)["failure"])
+
+
 class ConfigPush(HelperCase):
     """tools/sh/git-push and `nixdatifier push`: commit everything in the config repo, then push."""
 
@@ -2648,7 +2844,8 @@ class ConfigPush(HelperCase):
         self.change_files()
         result = self.run_helper("git-push", "status", str(self.repo))
         self.assertEqual(result.returncode, 0, result.stderr)
-        meta, files = result.stdout.split("\x1e\n")
+        meta, files, incoming = result.stdout.split("\x1e\n")
+        self.assertEqual(incoming, "")
         self.assertIn("branch=main\n", meta)
         self.assertIn("upstream=origin/main\n", meta)
         self.assertIn("ahead=0\n", meta)
@@ -2777,6 +2974,38 @@ class ConfigPush(HelperCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["repo"], str(self.repo.resolve()))
 
+    def other_side(self, name, text):
+        """Another clone pushes a change to the remote."""
+        clone = self.root / "other"
+        if not clone.exists():
+            self.git("clone", "-q", str(self.remote), str(clone))
+        (clone / name).write_text(text)
+        self.git("-C", str(clone), "add", "-A")
+        self.git("-C", str(clone), "commit", "-qm", f"change {name}")
+        self.git("-C", str(clone), "push", "-q")
+
+    def test_pull_puts_local_work_on_top(self):
+        self.other_side("new.nix", "{ }\n")
+        (self.repo / "local.nix").write_text("mine\n")
+        self.assertIn("behind=0", self.run_helper("git-push", "status", str(self.repo)).stdout)
+        fetched = self.run_helper("git-push", "fetch", str(self.repo)).stdout
+        self.assertIn("behind=1", fetched)
+        self.assertRegex(fetched.split("\x1e")[2], r"[0-9a-f]+\tchange new.nix")
+        result = self.run_helper("git-push", "pull", str(self.repo))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.repo / "new.nix").exists())
+        self.assertEqual((self.repo / "local.nix").read_text(), "mine\n")
+
+    def test_conflicting_pull_is_undone_and_explained(self):
+        self.other_side("flake.nix", "{ theirs }\n")
+        (self.repo / "flake.nix").write_text("{ mine }\n")
+        self.git("-C", str(self.repo), "commit", "-qam", "mine")
+        result = self.run_helper("git-push", "pull", str(self.repo))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("same lines in flake.nix", result.stdout)
+        self.assertEqual((self.repo / "flake.nix").read_text(), "{ mine }\n")
+        self.assertFalse((self.repo / ".git" / "rebase-merge").exists())
+
 
 class Hosts(HelperCase):
     """Several machines in one flake: discovery, status over ssh, --host."""
@@ -2786,7 +3015,7 @@ class Hosts(HelperCase):
         tools = self.root / "tools"
         shutil.copytree(HELPERS, tools)
         self.profiles = self.root / "profiles"
-        for name in ("nixdatifier", "generations", "gen-summaries"):
+        for name in ("nixdatifier", "generations", "gen-summaries", "keep-generation"):
             path = tools / name
             path.write_text(
                 path.read_text()

@@ -7,11 +7,20 @@ QtObject {
     property color systemBackgroundColor: "#131923"
     property color backgroundColor: "#131923"
     property color highlightColor: "#91bcff"
-    readonly property color muted: "#939fb2"
+    // What the text sits on, set by the main view: a see-through window shows
+    // whatever is behind it, and a light desktop theme has dark text.
+    property bool translucent: false
+    property bool onLight: false
+    // Second level: labels and explanations.
+    readonly property color muted: onLight ? "#46536a" : translucent ? "#ccd5e2" : "#a9b5c8"
+    // Third level: units, paths, hints under something already explained.
+    readonly property color faint: onLight ? "#5b6880" : translucent ? "#b3bfd0" : "#8796ab"
     readonly property color positive: "#6ee7b7"
     readonly property color negative: "#fb858f"
     readonly property color changed: "#f2cc70"
-    readonly property color line: "#12ffffff"
+    readonly property color line: onLight ? "#22000000" : translucent ? "#26ffffff" : "#17ffffff"
+    readonly property color card: onLight ? "#0a000000" : translucent ? "#0effffff" : "#08ffffff"
+    readonly property color popup: "#1b2330"
     property font fixedWidthFont: Qt.font({
         family: "monospace",
         pixelSize: 11
@@ -37,9 +46,9 @@ QtObject {
     function wash(c, alpha) {
         return Qt.rgba(c.r, c.g, c.b, alpha);
     }
-    // Scaled pixel size with a 9px floor so small labels stay legible.
+    // Scaled pixel size with a 10px floor so small labels stay legible.
     function fontPx(size, scale) {
-        return Math.round(Math.max(9, size) * scale);
+        return Math.round(Math.max(10, size) * scale);
     }
     // Human-readable byte count; "" for unknown or zero.
     function formatBytes(bytes) {

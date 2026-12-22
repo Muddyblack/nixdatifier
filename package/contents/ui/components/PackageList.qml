@@ -31,7 +31,7 @@ ColumnLayout {
         Text {
             text: root.heading + " · " + root.packages.length
             color: UI.Theme.muted
-            font.pixelSize: 10 * root.fs
+            font.pixelSize: 11 * root.fs
             Layout.fillWidth: true
             elide: Text.ElideRight
         }
@@ -55,12 +55,12 @@ ColumnLayout {
             color: root.textColor
             placeholderTextColor: UI.Theme.muted
             background: Rectangle {
-                color: "#04ffffff"
+                color: UI.Theme.card
                 border.color: search.activeFocus ? root.accentColor : UI.Theme.line
                 radius: 5
             }
             placeholderText: root.searchPlaceholder
-            font.pixelSize: 9 * root.fs
+            font.pixelSize: 10 * root.fs
             selectByMouse: true
         }
     }
@@ -96,7 +96,7 @@ ColumnLayout {
                 accent: modelData.color
                 primary: root.kind === modelData.type
                 implicitHeight: 23 * root.fs
-                font.pixelSize: 9 * root.fs
+                font.pixelSize: 10 * root.fs
                 foreground: modelData.color
                 flatStyle: root.kind !== modelData.type
                 onClicked: root.kind = modelData.type
@@ -136,7 +136,7 @@ ColumnLayout {
             visible: rows.count === 0
             text: root.packages.length ? qsTr("No matching changes") : qsTr("No package changes")
             color: UI.Theme.muted
-            font.pixelSize: 10 * root.fs
+            font.pixelSize: 11 * root.fs
         }
     }
 }

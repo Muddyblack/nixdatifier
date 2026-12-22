@@ -19,7 +19,7 @@ RowLayout {
             text: intro.title
             textFormat: Text.PlainText
             color: intro.textColor
-            font.pixelSize: UI.Theme.fontPx(12, intro.fs)
+            font.pixelSize: UI.Theme.fontPx(13, intro.fs)
             font.weight: Font.Medium
             wrapMode: Text.Wrap
         }
@@ -28,8 +28,8 @@ RowLayout {
             visible: intro.subtitle !== ""
             text: intro.subtitle
             textFormat: Text.PlainText
-            color: "#8e9eb3"
-            font.pixelSize: UI.Theme.fontPx(10, intro.fs)
+            color: UI.Theme.faint
+            font.pixelSize: UI.Theme.fontPx(11, intro.fs)
             wrapMode: Text.WrapAnywhere
             lineHeight: 1.4
         }

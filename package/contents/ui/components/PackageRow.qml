@@ -77,7 +77,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 4
-        color: root.isOpen ? UI.Theme.wash(root.sigil, .045) : root.alternate ? "#03ffffff" : "transparent"
+        color: root.isOpen ? UI.Theme.wash(root.sigil, .045) : root.alternate ? UI.Theme.card : "transparent"
         Rectangle {
             width: 2
             height: parent.height
@@ -124,7 +124,7 @@ Item {
             Text {
                 text: root.pkgType === "added" ? "+" : (root.pkgType === "removed" ? "−" : "~")
                 color: root.sigil
-                font.pixelSize: root.fpx(11)
+                font.pixelSize: root.fpx(12)
                 font.bold: true
                 Layout.minimumWidth: 12
                 Rectangle {
@@ -153,7 +153,7 @@ Item {
             Text {
                 text: root.pkgName
                 color: root.textColor
-                font.pixelSize: 10 * root.fs
+                font.pixelSize: 11 * root.fs
                 font.weight: Font.Medium
                 elide: Text.ElideRight
                 Layout.fillWidth: true
@@ -177,7 +177,7 @@ Item {
                 text: root.pkgType === "added" ? root.pkgNewVersion : root.pkgType === "removed" ? root.pkgOldVersion : root.pkgOldVersion + " → " + root.pkgNewVersion
                 color: root.textColor
                 opacity: 0.55
-                font.pixelSize: root.fpx(8)
+                font.pixelSize: root.fpx(10)
                 font.family: UI.Theme.fixedWidthFont.family
                 elide: Text.ElideRight
                 Layout.preferredWidth: Math.min(155, root.width * .3)
@@ -191,7 +191,7 @@ Item {
                 text: root.pkgSize
                 color: root.sigil
                 opacity: 1
-                font.pixelSize: 9 * root.fs
+                font.pixelSize: 10 * root.fs
                 font.family: UI.Theme.fixedWidthFont.family
                 Layout.preferredWidth: 62
                 Layout.maximumWidth: 72
@@ -260,7 +260,7 @@ Item {
                     text: root.pkgName
                     color: root.textColor
                     wrapMode: Text.WrapAnywhere
-                    font.pixelSize: 10 * root.fs
+                    font.pixelSize: 11 * root.fs
                     font.weight: Font.Medium
                 }
 
@@ -273,14 +273,14 @@ Item {
                         text: qsTr("Version")
                         color: root.textColor
                         opacity: 0.65
-                        font.pixelSize: root.fpx(8)
+                        font.pixelSize: root.fpx(10)
                         Layout.minimumWidth: 65
                     }
                     Text {
                         text: root.pkgOldVersion + "  →  " + root.pkgNewVersion
                         color: root.textColor
                         opacity: 0.92
-                        font.pixelSize: root.fpx(8.5)
+                        font.pixelSize: root.fpx(10)
                         font.family: UI.Theme.fixedWidthFont.family
                         font.bold: true
                         Layout.fillWidth: true
@@ -297,14 +297,14 @@ Item {
                         text: qsTr("Version")
                         color: root.textColor
                         opacity: 0.65
-                        font.pixelSize: root.fpx(8)
+                        font.pixelSize: root.fpx(10)
                         Layout.minimumWidth: 65
                     }
                     Text {
                         text: root.pkgNewVersion
                         color: root.sigil
                         opacity: 0.92
-                        font.pixelSize: root.fpx(8.5)
+                        font.pixelSize: root.fpx(10)
                         font.family: UI.Theme.fixedWidthFont.family
                         font.bold: true
                     }
@@ -319,14 +319,14 @@ Item {
                         text: qsTr("Version")
                         color: root.textColor
                         opacity: 0.65
-                        font.pixelSize: root.fpx(8)
+                        font.pixelSize: root.fpx(10)
                         Layout.minimumWidth: 65
                     }
                     Text {
                         text: root.pkgOldVersion
                         color: root.sigil
                         opacity: 0.92
-                        font.pixelSize: root.fpx(8.5)
+                        font.pixelSize: root.fpx(10)
                         font.family: UI.Theme.fixedWidthFont.family
                         font.bold: true
                     }
@@ -341,14 +341,14 @@ Item {
                         text: qsTr("Size delta")
                         color: root.textColor
                         opacity: 0.65
-                        font.pixelSize: root.fpx(8)
+                        font.pixelSize: root.fpx(10)
                         Layout.minimumWidth: 65
                     }
                     Text {
                         text: root.pkgSize
                         color: root.sigil
                         opacity: 0.92
-                        font.pixelSize: root.fpx(8.5)
+                        font.pixelSize: root.fpx(10)
                         font.family: UI.Theme.fixedWidthFont.family
                         font.bold: true
                     }
@@ -362,7 +362,7 @@ Item {
                         text: qsTr("Store path")
                         color: root.textColor
                         opacity: 0.65
-                        font.pixelSize: root.fpx(8)
+                        font.pixelSize: root.fpx(10)
                         Layout.minimumWidth: 65
                     }
                     Text {
@@ -370,7 +370,7 @@ Item {
                         text: root.pathResult ? root.pathResult.path || root.pathResult.message : root.pkg.storeProfile ? qsTr("Resolving store path…") : qsTr("Not built yet")
                         color: root.textColor
                         opacity: 0.8
-                        font.pixelSize: 9 * root.fs
+                        font.pixelSize: 10 * root.fs
                         font.family: UI.Theme.fixedWidthFont.family
                         elide: Text.ElideMiddle
                         Layout.fillWidth: true
@@ -420,7 +420,7 @@ Item {
                         text: qsTr("Why here")
                         color: root.textColor
                         opacity: 0.65
-                        font.pixelSize: root.fpx(8)
+                        font.pixelSize: root.fpx(10)
                         Layout.minimumWidth: 65
                     }
                     UI.ActionButton {
@@ -429,7 +429,7 @@ Item {
                         text: qsTr("Why is this here?")
                         flatStyle: true
                         implicitHeight: 22 * root.fs
-                        font.pixelSize: 9 * root.fs
+                        font.pixelSize: 10 * root.fs
                         tip: qsTr("Show the dependency chain that pulls %1 into this generation").arg(root.pkgName)
                         onClicked: root.whyRequested(root.pkg, false)
                     }
@@ -491,14 +491,14 @@ Item {
                         text: parent.label
                         color: root.textColor
                         opacity: 0.65
-                        font.pixelSize: root.fpx(8)
+                        font.pixelSize: root.fpx(10)
                         Layout.minimumWidth: 65
                     }
                     Text {
                         text: parent.displayUrl + "  ↗"
                         color: root.accentColor
                         opacity: ghMa.containsMouse ? 1.0 : 0.72
-                        font.pixelSize: root.fpx(8)
+                        font.pixelSize: root.fpx(10)
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                         Behavior on opacity {

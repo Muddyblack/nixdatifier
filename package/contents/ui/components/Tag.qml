@@ -5,7 +5,7 @@ import "../shared" as UI
 Rectangle {
     id: tag
     property string text: ""
-    property color tone: "#9ba8bc"
+    property color tone: UI.Theme.muted
     property real fs: 1
     implicitWidth: label.implicitWidth + 12
     implicitHeight: label.implicitHeight + 6
@@ -17,6 +17,6 @@ Rectangle {
         text: tag.text
         textFormat: Text.PlainText
         color: tag.tone
-        font.pixelSize: UI.Theme.fontPx(9, tag.fs)
+        font.pixelSize: UI.Theme.fontPx(10, tag.fs)
     }
 }

@@ -56,13 +56,13 @@ Item {
             Text {
                 text: picker.shownName
                 color: picker.remote ? UI.Theme.changed : picker.textColor
-                font.pixelSize: UI.Theme.fontPx(10, picker.fs)
+                font.pixelSize: UI.Theme.fontPx(11, picker.fs)
                 font.weight: Font.Medium
             }
             Text {
                 text: "▾"
                 color: UI.Theme.muted
-                font.pixelSize: UI.Theme.fontPx(9, picker.fs)
+                font.pixelSize: UI.Theme.fontPx(10, picker.fs)
             }
         }
     }

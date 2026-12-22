@@ -25,7 +25,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: root.pill ? height / 2 : 6
-        color: mouse.containsMouse ? "#20ffffff" : root.pill ? "#10ffffff" : "transparent"
+        color: mouse.containsMouse ? "#20ffffff" : root.pill ? UI.Theme.line : "transparent"
     }
     RowLayout {
         anchors.centerIn: parent

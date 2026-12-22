@@ -54,6 +54,11 @@ case "$mode" in
         if [[ -z "$exit_code" ]]; then
             if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then running=true; else interrupted=true; fi
         fi
+        # A finished rebuild that failed comes with its cause (explain-failure).
+        failure=null
+        if [[ "$interrupted" == true || ( -n "$exit_code" && "$exit_code" != 0 ) ]]; then
+            failure=$(clean <"$dir/log" 2>/dev/null | "$(dirname "$(realpath "$0")")/explain-failure" "${exit_code:-129}") || failure=null
+        fi
         # Counts come from Nix's own lines ("these 12 derivations will be built",
         # "building '…drv'", "copying path '…'"), so they work for nixos-rebuild,
         # nh --no-nom and most custom scripts alike. nom draws its own progress;
@@ -104,12 +109,12 @@ case "$mode" in
             --arg started "$(get started)" --arg finished "$(get finished)" --arg exit "$exit_code" \
             --arg phase "${phase:-evaluating}" --arg current "$current" --arg error "$error" \
             --argjson built "${built:-0}" --argjson toBuild "${to_build:-0}" --argjson fetched "${fetched:-0}" \
-            --argjson toFetch "${to_fetch:-0}" --argjson dl "${dl:-0}" --argjson count "${count:-0}" '
+            --argjson toFetch "${to_fetch:-0}" --argjson dl "${dl:-0}" --argjson count "${count:-0}" --argjson failure "${failure:-null}" '
             def num: if . == "" then null else tonumber end;
             {exists: true, running: $running, interrupted: $interrupted, mode: $mode, source: $source, command: $command,
              startedAt: ($started | num), finishedAt: ($finished | num), exitCode: ($exit | num),
              phase: $phase, built: $built, toBuild: $toBuild, fetched: $fetched, toFetch: $toFetch,
-             downloadBytes: $dl, current: $current, error: $error, lineCount: $count, tail: [inputs]}'
+             downloadBytes: $dl, current: $current, error: $error, lineCount: $count, failure: $failure, tail: [inputs]}'
         }
         ;;
     log)

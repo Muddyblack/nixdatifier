@@ -1,6 +1,8 @@
 singleton Theme 1.0 Theme.qml
 Icon 1.0 Icon.qml
+LazyPage 1.0 LazyPage.qml
 ActionButton 1.0 ActionButton.qml
+CheckMark 1.0 CheckMark.qml
 Flake 1.0 Flake.qml
 NavigationTab 1.0 NavigationTab.qml
 GenerationPicker 1.0 GenerationPicker.qml

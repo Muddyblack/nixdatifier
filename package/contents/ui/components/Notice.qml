@@ -7,19 +7,20 @@ Rectangle {
     id: notice
     property string text: ""
     property string glyph: "ic_info"
-    property color tone: "#8c9db5"
+    property color tone: UI.Theme.faint
     property bool emphasis: false
     property real fs: 1
-    implicitHeight: row.implicitHeight + 22
+    implicitHeight: row.implicitHeight + 16
     radius: 7
-    color: emphasis ? UI.Theme.wash(tone, .06) : "#03ffffff"
-    border.color: emphasis ? UI.Theme.wash(tone, .22) : "#0dffffff"
+    color: emphasis ? UI.Theme.wash(tone, .06) : UI.Theme.card
+    border.color: emphasis ? UI.Theme.wash(tone, .22) : UI.Theme.line
     RowLayout {
         id: row
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 11
+        anchors.margins: 10
+        anchors.topMargin: 8
         spacing: 8
         UI.Icon {
             Layout.alignment: Qt.AlignTop
@@ -34,9 +35,9 @@ Rectangle {
             text: notice.text
             textFormat: Text.PlainText
             color: notice.tone
-            font.pixelSize: UI.Theme.fontPx(9, notice.fs)
+            font.pixelSize: UI.Theme.fontPx(10, notice.fs)
             wrapMode: Text.Wrap
-            lineHeight: 1.5
+            lineHeight: 1.25
         }
     }
 }

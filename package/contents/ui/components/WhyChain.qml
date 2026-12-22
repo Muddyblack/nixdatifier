@@ -35,7 +35,7 @@ ColumnLayout {
         }[kind] || kind;
     }
     function kindTone(kind) {
-        return kind === "package" ? UI.Theme.positive : kind === "home-manager" ? "#c4a7ff" : kind === "service" ? UI.Theme.changed : "#9ba8bc";
+        return kind === "package" ? UI.Theme.positive : kind === "home-manager" ? "#c4a7ff" : kind === "service" ? UI.Theme.changed : UI.Theme.muted;
     }
     // "rsync-3.5.0" → "rsync", for the homepage lookup
     function pname(name) {
@@ -51,7 +51,7 @@ ColumnLayout {
         visible: !!why.entry && why.entry.status === "loading"
         text: qsTr("Tracing dependencies…")
         color: why.accentColor
-        font.pixelSize: 9 * why.fs
+        font.pixelSize: 10 * why.fs
     }
     Text {
         visible: !!why.entry && why.entry.status !== "loading" && !why.chain
@@ -59,8 +59,8 @@ ColumnLayout {
         wrapMode: Text.Wrap
         text: why.entry ? why.entry.message || "" : ""
         textFormat: Text.PlainText
-        color: why.entry && why.entry.status === "error" ? UI.Theme.negative : "#91a4bd"
-        font.pixelSize: 9 * why.fs
+        color: why.entry && why.entry.status === "error" ? UI.Theme.negative : UI.Theme.muted
+        font.pixelSize: 10 * why.fs
     }
 
     // Who pulls it in
@@ -70,7 +70,7 @@ ColumnLayout {
         spacing: 6
         Tag {
             text: why.chain ? why.kindLabel(why.chain.kind) : ""
-            tone: why.chain ? why.kindTone(why.chain.kind) : "#9ba8bc"
+            tone: why.chain ? why.kindTone(why.chain.kind) : UI.Theme.muted
             fs: why.fs
         }
         Text {
@@ -80,7 +80,7 @@ ColumnLayout {
             textFormat: Text.PlainText
             color: why.textColor
             opacity: 0.85
-            font.pixelSize: 9 * why.fs
+            font.pixelSize: 10 * why.fs
             elide: Text.ElideRight
         }
     }
@@ -104,7 +104,7 @@ ColumnLayout {
                     text: node.index > 0 ? "└" : "●"
                     color: why.accentColor
                     opacity: 0.6
-                    font.pixelSize: 9 * why.fs
+                    font.pixelSize: 10 * why.fs
                 }
                 Text {
                     objectName: "whyNode"
@@ -112,7 +112,7 @@ ColumnLayout {
                     text: node.modelData.name
                     textFormat: Text.PlainText
                     color: node.last ? why.accentColor : why.textColor
-                    font.pixelSize: 9 * why.fs
+                    font.pixelSize: 10 * why.fs
                     font.family: UI.Theme.fixedWidthFont.family
                     font.bold: node.last
                     elide: Text.ElideMiddle
@@ -121,7 +121,7 @@ ColumnLayout {
                     text: node.modelData.sizeBytes > 0 ? UI.Theme.formatBytes(node.modelData.sizeBytes) : ""
                     color: why.textColor
                     opacity: 0.5
-                    font.pixelSize: 8 * why.fs
+                    font.pixelSize: 10 * why.fs
                     font.family: UI.Theme.fixedWidthFont.family
                 }
             }
@@ -137,7 +137,7 @@ ColumnLayout {
                     textFormat: Text.PlainText
                     color: why.textColor
                     opacity: 0.7
-                    font.pixelSize: 8 * why.fs
+                    font.pixelSize: 10 * why.fs
                     font.family: UI.Theme.fixedWidthFont.family
                     elide: Text.ElideMiddle
                 }
@@ -173,14 +173,14 @@ ColumnLayout {
         text: qsTr("Show all that pulls it in")
         flatStyle: true
         implicitHeight: 22 * why.fs
-        font.pixelSize: 9 * why.fs
+        font.pixelSize: 10 * why.fs
         onClicked: why.showAllRequested()
     }
     Text {
         visible: !!why.allEntry && why.allEntry.status === "loading"
         text: qsTr("Tracing every chain…")
         color: why.accentColor
-        font.pixelSize: 9 * why.fs
+        font.pixelSize: 10 * why.fs
     }
     Text {
         visible: why.allReady
@@ -190,7 +190,7 @@ ColumnLayout {
         text: !why.allReady ? "" : why.allEntry.total === 1 ? qsTr("Pulled in by 1 thing") : qsTr("Pulled in by %1 things, closest first. Pick one to see its chain.").arg(why.allEntry.total)
         color: why.textColor
         opacity: 0.65
-        font.pixelSize: 8 * why.fs
+        font.pixelSize: 10 * why.fs
     }
     Repeater {
         model: why.allReady ? why.allEntry.chains.slice(0, why.shownOrigins) : []
@@ -220,14 +220,14 @@ ColumnLayout {
                     text: originRow.modelData.originName
                     textFormat: Text.PlainText
                     color: why.textColor
-                    font.pixelSize: 9 * why.fs
+                    font.pixelSize: 10 * why.fs
                     elide: Text.ElideRight
                 }
                 Text {
                     text: originRow.modelData.path.length === 2 ? qsTr("1 step") : qsTr("%1 steps").arg(originRow.modelData.path.length - 1)
                     color: why.textColor
                     opacity: 0.5
-                    font.pixelSize: 8 * why.fs
+                    font.pixelSize: 10 * why.fs
                 }
             }
             HoverHandler {
@@ -245,7 +245,7 @@ ColumnLayout {
         textFormat: Text.PlainText
         color: why.textColor
         opacity: 0.5
-        font.pixelSize: 8 * why.fs
+        font.pixelSize: 10 * why.fs
         elide: Text.ElideMiddle
         Layout.fillWidth: true
     }

@@ -112,6 +112,8 @@ Item {
     UI.ScrollView {
         id: scroll
         anchors.fill: parent
+        anchors.rightMargin: -12
+        gutter: 12
         clip: true
         contentWidth: availableWidth
         ColumnLayout {
@@ -122,8 +124,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.bottomMargin: 14
                 text: qsTr("Calculate a Nix hash for a source, ready to paste into a fetcher.")
-                color: "#9bacc4"
-                font.pixelSize: UI.Theme.fontPx(11, hashTab.fs)
+                color: UI.Theme.muted
+                font.pixelSize: UI.Theme.fontPx(12, hashTab.fs)
                 wrapMode: Text.Wrap
                 lineHeight: 1.5
             }
@@ -142,7 +144,7 @@ Item {
                         primary: hashTab.mode === modelData.id
                         flatStyle: hashTab.mode !== modelData.id
                         implicitHeight: 25 * hashTab.fs
-                        font.pixelSize: UI.Theme.fontPx(9, hashTab.fs)
+                        font.pixelSize: UI.Theme.fontPx(10, hashTab.fs)
                         onClicked: {
                             if (hashTab.mode === modelData.id)
                                 return;
@@ -156,8 +158,8 @@ Item {
             Text {
                 Layout.bottomMargin: 7
                 text: hashTab.currentMode.field
-                color: "#a3b2c9"
-                font.pixelSize: UI.Theme.fontPx(10, hashTab.fs)
+                color: UI.Theme.muted
+                font.pixelSize: UI.Theme.fontPx(11, hashTab.fs)
             }
             FieldInput {
                 id: inputField
@@ -177,7 +179,7 @@ Item {
                 glyph: Qt.resolvedUrl("assets/ic_hash.svg")
                 primary: true
                 accent: hashTab.accentColor
-                font.pixelSize: UI.Theme.fontPx(10, hashTab.fs)
+                font.pixelSize: UI.Theme.fontPx(11, hashTab.fs)
                 enabled: inputField.text.trim() !== "" && !hashTab.isProbingHash
                 onClicked: hashTab.run()
             }

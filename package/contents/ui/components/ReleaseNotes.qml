@@ -36,7 +36,7 @@ ColumnLayout {
             glyph: "go-up-right"
             flatStyle: true
             implicitHeight: 22 * notes.fs
-            font.pixelSize: 9 * notes.fs
+            font.pixelSize: 10 * notes.fs
             tip: qsTr("Open the full comparison upstream")
             onClicked: Qt.openUrlExternally(notes.entry.compareUrl)
         }
@@ -45,7 +45,7 @@ ColumnLayout {
         visible: !!notes.entry && notes.entry.status === "loading"
         text: qsTr("Asking upstream what changed…")
         color: notes.accentColor
-        font.pixelSize: 10 * notes.fs
+        font.pixelSize: 11 * notes.fs
     }
     RowLayout {
         visible: !!notes.entry && notes.entry.status === "error"
@@ -57,13 +57,13 @@ ColumnLayout {
             text: notes.entry ? notes.entry.errorMsg || "" : ""
             textFormat: Text.PlainText
             color: UI.Theme.negative
-            font.pixelSize: 10 * notes.fs
+            font.pixelSize: 11 * notes.fs
         }
         UI.ActionButton {
             text: qsTr("Retry")
             flatStyle: true
             implicitHeight: 22 * notes.fs
-            font.pixelSize: 9 * notes.fs
+            font.pixelSize: 10 * notes.fs
             onClicked: notes.retryRequested()
         }
     }
@@ -72,8 +72,8 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         text: notes.entry && notes.entry.compareUrl ? qsTr("No release notes here — open the full diff to see the changes.") : qsTr("Release notes are only available for GitHub inputs.")
-        color: "#91a4bd"
-        font.pixelSize: 10 * notes.fs
+        color: UI.Theme.muted
+        font.pixelSize: 11 * notes.fs
     }
 
     // ── Releases ─────────────────────────────────────────────────────────────
@@ -99,20 +99,20 @@ ColumnLayout {
                     text: release.modelData.name && release.modelData.name !== release.modelData.tag ? release.modelData.name : ""
                     textFormat: Text.PlainText
                     color: notes.textColor
-                    font.pixelSize: 10 * notes.fs
+                    font.pixelSize: 11 * notes.fs
                     elide: Text.ElideRight
                 }
                 Text {
                     text: notes.shortDate(release.modelData.date)
-                    color: "#7f8ba0"
-                    font.pixelSize: 9 * notes.fs
+                    color: UI.Theme.faint
+                    font.pixelSize: 10 * notes.fs
                 }
                 UI.Icon {
                     source: Qt.resolvedUrl(release.open ? "../assets/ic_chevron_up.svg" : "../assets/ic_chevron_down.svg")
                     implicitWidth: 12
                     implicitHeight: 12
                     isMask: true
-                    color: "#8293ab"
+                    color: UI.Theme.faint
                 }
                 TapHandler {
                     onTapped: notes.openRelease = release.open ? -1 : release.index
@@ -126,7 +126,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 implicitHeight: body.implicitHeight + 16
                 radius: 6
-                color: "#05ffffff"
+                color: UI.Theme.card
                 border.color: "#0affffff"
                 Text {
                     id: body
@@ -137,7 +137,7 @@ ColumnLayout {
                     wrapMode: Text.Wrap
                     color: notes.textColor
                     linkColor: notes.accentColor
-                    font.pixelSize: 10 * notes.fs
+                    font.pixelSize: 11 * notes.fs
                     onLinkActivated: link => Qt.openUrlExternally(link)
                     HoverHandler {
                         cursorShape: body.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -159,21 +159,21 @@ ColumnLayout {
                 text: commit.modelData.sha.substring(0, 7)
                 color: notes.accentColor
                 font.family: UI.Theme.fixedWidthFont.family
-                font.pixelSize: 9 * notes.fs
+                font.pixelSize: 10 * notes.fs
             }
             Text {
                 Layout.fillWidth: true
                 text: commit.modelData.message
                 textFormat: Text.PlainText
-                color: commitHover.hovered ? notes.textColor : "#b4c0d0"
-                font.pixelSize: 10 * notes.fs
+                color: commitHover.hovered ? notes.textColor : UI.Theme.muted
+                font.pixelSize: 11 * notes.fs
                 elide: Text.ElideRight
             }
             Text {
                 text: commit.modelData.author
                 textFormat: Text.PlainText
-                color: "#7f8ba0"
-                font.pixelSize: 9 * notes.fs
+                color: UI.Theme.faint
+                font.pixelSize: 10 * notes.fs
                 Layout.maximumWidth: 90 * notes.fs
                 elide: Text.ElideRight
             }
@@ -194,7 +194,7 @@ ColumnLayout {
         text: notes.showAllCommits ? qsTr("Show fewer commits") : qsTr("Show all %1 commits").arg(notes.commits.length)
         flatStyle: true
         implicitHeight: 22 * notes.fs
-        font.pixelSize: 9 * notes.fs
+        font.pixelSize: 10 * notes.fs
         onClicked: notes.showAllCommits = !notes.showAllCommits
     }
 }

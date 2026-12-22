@@ -73,7 +73,7 @@ Item {
             verify(!findChild(app, "toolsOverlay").visible);
             const content = findChild(app, "impermanenceTab");
             verify(content.visible);
-            compare(content.parent.objectName, "viewBody");
+            compare(content.parent.parent.objectName, "viewBody"); // inside its LazyPage
         }
         function test_persistent_folders_tab_shows_folders_findings_and_confirms_deletes() {
             core.impermanence = core.parseImpermanence("volatile\tyes\ttmpfs\npersist\t/persist\tbind\t1\text4\t1000\t500\t500\nentry\td\t/home/u/.ssh\t/persist/home/u/.ssh\n");
@@ -257,9 +257,9 @@ Item {
             core.selectedGenNum = 661;
             cfg.customCommands = "[]";
             const launcher = findChild(app, "commandsButton");
-            const view = findChild(app, "commandsView");
             const main = findChild(app, "mainPage");
             mouseClick(launcher);
+            const view = findChild(app, "commandsView");
             tryCompare(view, "visible", true);
             verify(!main.visible);
             compare(view.entries.length, 0);
@@ -274,7 +274,7 @@ Item {
             tryCompare(view, "visible", false);
             verify(launcher.activeFocus);
             mouseClick(launcher);
-            mouseClick(findChild(view, "commandsClose"));
+            mouseClick(findChild(view, "commandsBack"));
             tryCompare(view, "visible", false);
         }
         function test_push_panel_commits_and_pushes_the_config_repo() {
@@ -323,7 +323,7 @@ Item {
             compare(message.text, "", "a pushed message is not reused");
             core.gitStatus = core.parseGitStatus("branch=\nupstream=\nahead=0\nbehind=0\n\x1e\n M flake.lock\n");
             verify(!button.visible, "a detached HEAD cannot be pushed");
-            mouseClick(findChild(view, "pushClose"));
+            mouseClick(findChild(view, "pushBack"));
             tryCompare(view, "visible", false);
             cfg.configRepoPath = "";
             core.gitStatus = null;
@@ -417,6 +417,7 @@ Item {
             verify(findChild(view, "source-nixpkgs").tip.length > 0);
             mouseClick(button);
             verify(view.openPreviews.nixpkgs);
+            wait(30); // let the opened card lay out before clicking it again
             core.isDryRunning = true;
             mouseClick(button);
             verify(!view.openPreviews.nixpkgs);
@@ -925,6 +926,155 @@ Item {
             mouseClick(toggle);
             compare(core.selectedGenNum, 659);
         }
+        function test_compare_lives_in_generations_and_asks_on_its_own() {
+            verify(!findChild(app, "tab-diff"), "Compare is a page of Generations, not a tab");
+            core.pairDiffCache = ({});
+            mouseClick(findChild(app, "openCompareView"));
+            compare(core.activeViewMode, "diff");
+            verify(findChild(app, "tab-timeline").selected);
+            tryVerify(() => core.pairDiffA === 661 && core.pairDiffB === 660);
+            findChild(app, "compareSwap").clicked();
+            tryVerify(() => core.pairDiffA === 660 && core.pairDiffB === 661);
+            mouseClick(findChild(app, "compareBack"));
+            compare(core.activeViewMode, "timeline");
+        }
+        function test_update_all_and_selection_share_one_button() {
+            const update = name => ({
+                        input: name,
+                        oldRev: "a",
+                        newRev: "b",
+                        overrideRef: "",
+                        url: ""
+                    });
+            core.activeViewMode = "updates";
+            core.flakeUpdates = [update("nixpkgs"), update("home-manager")];
+            wait(30);
+            const view = findChild(app, "updatesView"), button = findChild(view, "updateSelected");
+            const asked = createTemporaryObject(spyComponent, app, {
+                target: view,
+                signalName: "updateInputsRequested"
+            });
+            compare(button.text, "Update all");
+            button.clicked();
+            compare(asked.signalArguments[0][0].length, 2);
+            tryCompare(core, "isBusy", false);
+            view.setSelected("nixpkgs", true);
+            compare(button.text, "Update 1 selected");
+            view.selected = ({});
+        }
+        function test_pages_are_ready_before_the_first_click() {
+            tryCompare(app, "warmed", 15);
+            tryVerify(() => findChild(app, "updatesView") && findChild(app, "searchTab") && findChild(app, "commandsView"));
+            verify(!findChild(app, "searchTab").visible, "Built, not shown");
+            compare(core.activeViewMode, "timeline");
+        }
+        function test_push_page_offers_the_pull() {
+            cfg.configRepoPath = "/home/u/nixos-config";
+            const behind = core.parseGitStatus("branch=main\nupstream=origin/main\nahead=0\nbehind=1\n\x1e\n\x1e\nabc1234\tnew: kernel\n");
+            compare(behind.incoming[0].subject, "new: kernel");
+            core.gitStatus = behind;
+            const launcher = findChild(app, "pushPanelButton");
+            compare(launcher.text, "Pull · 1");
+            mouseClick(launcher);
+            tryVerify(() => !core.isLoadingGitStatus);
+            core.gitStatus = behind;
+            const view = findChild(app, "pushView"), pull = findChild(view, "pullButton");
+            verify(findChild(view, "pushBehind").visible);
+            pull.clicked();
+            tryVerify(() => core.pushResult !== null && core.pushResult.pull && core.pushResult.ok);
+            verify(findChild(view, "pulledNext").visible);
+            app.closePush();
+            cfg.configRepoPath = "";
+            core.gitStatus = null;
+            core.pushResult = null;
+        }
+        function test_kept_generation_shows_its_star_and_blocks_delete() {
+            core.keptGenerations = core.parseKept("659\t/nix/store/x\t1\tworks well\n");
+            core.generations = core.generations.concat([
+                {
+                    number: 659,
+                    active: false,
+                    booted: false
+                }
+            ]);
+            core.selectedGenNum = 659;
+            wait(50);
+            const row = findChild(app, "generationList").itemAtIndex(2);
+            verify(findChild(row, "keptMark-659").visible);
+            compare(findChild(row, "keptNote-659").text, "works well");
+            verify(!findChild(row, "delete-659").enabled);
+            core.executeAction(659, "delete");
+            verify(!core.isBusy, "The engine refuses too");
+            findChild(row, "keep-659").clicked();
+            compare(core.keptGenerations[659], undefined);
+            verify(findChild(row, "delete-659").enabled);
+            core.keptGenerations = ({});
+        }
+        function test_search_page_asks_and_shows_the_line_to_copy() {
+            core.activeViewMode = "search";
+            const page = findChild(app, "searchTab"), field = findChild(page, "searchField");
+            field.text = "firefox";
+            tryVerify(() => core.searchResult !== null && core.searchResult.query === "firefox");
+            core.searchResult = {
+                kind: "packages",
+                query: "firefox",
+                items: [
+                    {
+                        name: "firefox",
+                        version: "1",
+                        description: "Browser",
+                        homepage: "",
+                        snippet: "environment.systemPackages = [ pkgs.firefox ];"
+                    }
+                ]
+            };
+            wait(30);
+            const row = findChild(page, "searchRow-firefox");
+            verify(row);
+            findChild(row, "searchOpen-firefox").clicked();
+            verify(row.expanded);
+            page.kind = "options";
+            compare(page.items.length, 0, "Packages do not show under Options");
+            page.kind = "packages";
+            field.text = "";
+            core.searchResult = null;
+        }
+        function test_failed_rebuild_explains_itself() {
+            core.rebuildState = {
+                exists: true,
+                running: false,
+                exitCode: 1,
+                mode: "switch",
+                command: "nh os switch",
+                error: "x",
+                failure: {
+                    kind: "evaluation",
+                    title: "undefined variable 'firefxo'",
+                    explanation: "Nothing was changed.",
+                    location: "hosts/pc.nix:12:5",
+                    lines: ["12| firefxo"],
+                    command: "",
+                    package: ""
+                },
+                tail: []
+            };
+            app.openRebuild();
+            const card = findChild(app, "rebuildFailure");
+            verify(card.visible);
+            compare(findChild(card, "failureLocation").text, "hosts/pc.nix:12:5");
+            verify(!findChild(card, "failureCommand").visible);
+            app.closeRebuild();
+            core.rebuildState = null;
+        }
+        function test_push_button_counts_what_is_waiting() {
+            cfg.configRepoPath = "/home/u/nixos-config";
+            const button = findChild(app, "pushPanelButton");
+            core.gitStatus = core.parseGitStatus("branch=main\nupstream=origin/main\nahead=1\nbehind=0\n\x1e\n M flake.lock\n");
+            compare(button.text, "Push · 2");
+            core.gitStatus = null;
+            compare(button.text, "Push");
+            cfg.configRepoPath = "";
+        }
         function test_generation_dates_and_counts_keep_their_baseline() {
             const row = findChild(app, "generationList").itemAtIndex(0);
             const today = new Date(2026, 8, 11, 15, 0);
@@ -1119,6 +1269,15 @@ Item {
         }
         function test_marker_survives_scroll_and_glow_disabled() {
             host.height = 480;
+            // Enough rows to scroll, whatever a row's height is.
+            core.generations = core.generations.concat(Array.from({
+                length: 20
+            }, (_, i) => ({
+                        number: 659 - i,
+                        timestamp: "2026-09-01 10:00:00",
+                        active: false,
+                        booted: false
+                    })));
             cfg.enableGlow = false;
             const timeline = findChild(app, "generationTimeline");
             const list = findChild(timeline, "generationList");

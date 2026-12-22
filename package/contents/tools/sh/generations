@@ -9,12 +9,9 @@
 generation_of() {
     local path=$1 link spec
     [ -n "$path" ] || return 0
-    for link in /nix/var/nix/profiles/system-*-link; do
-        [ -L "$link" ] || continue
-        if [ "$(readlink -f "$link" 2>/dev/null)" = "$path" ]; then echo "$path"; return 0; fi
-    done
-    for link in /nix/var/nix/profiles/system-*-link; do
-        [ -L "$link" ] || continue
+    # One readlink for all of them: a long history would otherwise start hundreds.
+    if ((${#links[@]})) && readlink -f "${links[@]}" 2>/dev/null | grep -qxF -- "$path"; then echo "$path"; return 0; fi
+    for link in "${links[@]}"; do
         for spec in "$link"/specialisation/*; do
             [ -e "$spec" ] || continue
             if [ "$(readlink -f "$spec" 2>/dev/null)" = "$path" ]; then readlink -f "$link"; return 0; fi
@@ -22,12 +19,23 @@ generation_of() {
     done
     echo "$path"
 }
+links=()
+for link in /nix/var/nix/profiles/system-*-link; do [ -L "$link" ] && links+=("$link"); done
 readlink -f /nix/var/nix/profiles/system 2>/dev/null
 booted=$(readlink -f /run/booted-system 2>/dev/null)
 [ -z "$booted" ] || generation_of "$booted"
-for link in /nix/var/nix/profiles/system-*-link; do
-    [ -L "$link" ] || continue
-    printf "%s '%s' -> '%s'\n" "$(stat --format=%y "$link" 2>/dev/null)" "$link" "$(readlink "$link")"
-done
+if ((${#links[@]})); then
+    mapfile -t times < <(stat --format=%y "${links[@]}" 2>/dev/null)
+    mapfile -t targets < <(readlink "${links[@]}" 2>/dev/null)
+    if ((${#times[@]} == ${#links[@]} && ${#targets[@]} == ${#links[@]})); then
+        for i in "${!links[@]}"; do printf "%s '%s' -> '%s'\n" "${times[i]}" "${links[i]}" "${targets[i]}"; done
+    else
+        # One was deleted meanwhile, so the lists no longer line up: ask one by one.
+        for link in "${links[@]}"; do
+            [ -L "$link" ] || continue
+            printf "%s '%s' -> '%s'\n" "$(stat --format=%y "$link" 2>/dev/null)" "$link" "$(readlink "$link")"
+        done
+    fi
+fi
 current=$(readlink -e /run/current-system 2>/dev/null) && echo "current $(generation_of "$current")"
 exit 0

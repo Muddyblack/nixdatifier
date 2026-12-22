@@ -52,7 +52,15 @@ FullView {
     isLoadingGitStatus: engine.isLoadingGitStatus
     isPushing: engine.isPushing
     pushResult: engine.pushResult
-    onGitStatusRequested: engine.probeGitStatus()
+    onGitStatusRequested: engine.probeGitStatus(true)
+    isPulling: engine.isPulling
+    onPullRequested: engine.pullConfigRepo()
+    keptGenerations: engine.keptGenerations
+    canKeep: !engine.isRemote
+    onKeepRequested: (genNum, keep, note) => engine.keepGeneration(genNum, keep, note)
+    searchResult: engine.searchResult
+    isSearching: engine.isSearching
+    onSearchRequested: (kind, query) => engine.searchNix(kind, query)
     onPushRequested: message => engine.pushConfigRepo(message)
     activeViewMode: engine.activeViewMode
     deployedSecrets: engine.deployedSecrets

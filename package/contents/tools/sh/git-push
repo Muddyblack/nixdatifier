@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Usage: git-push status REPO
+#        git-push fetch REPO
+#        git-push pull REPO
 #        git-push run REPO [MESSAGE]
 #
 # The config repository, through plain git. Nixdatifier does not try to be a
@@ -7,7 +9,13 @@
 #
 # status prints key=value lines (repo, branch, upstream, ahead, behind), a
 #   \x1e line, then `git status --porcelain` rows ("XY path"), every new file on
-#   its own row, since all of them will be committed.
+#   its own row, since all of them will be committed; then another \x1e line and
+#   the commits a pull would bring in ("hash<TAB>subject", newest first, 20 at most).
+# fetch asks the remote what is new, then prints the status. Offline is not an
+#   error: the status is then what was known before.
+# pull brings the remote's commits in and puts yours on top (git pull --rebase
+#   --autostash). When both changed the same lines it undoes the attempt, so the
+#   repository is never left half way.
 # run commits everything (git add -A, then git commit when something is staged)
 #   and pushes. Each git command is printed before it runs; git's own output and
 #   exit status pass through unchanged. When git refuses for a reason we know,
@@ -18,12 +26,28 @@ set -uo pipefail
 export PATH="$PATH:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin"
 
 sub=${1:-} repo=${2:-}
-[[ $sub == status || $sub == run ]] || { echo "usage: git-push status|run REPO [MESSAGE]" >&2; exit 2; }
+[[ $sub =~ ^(status|fetch|pull|run)$ ]] || { echo "usage: git-push status|fetch|pull|run REPO [MESSAGE]" >&2; exit 2; }
 [[ -n $repo && -d $repo ]] || { echo "git-push: '$repo' is not a directory" >&2; exit 3; }
 command -v git >/dev/null 2>&1 || { echo "git-push: git not on PATH" >&2; exit 3; }
 git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "git-push: $repo is not a git repository" >&2; exit 3; }
 # Without a terminal (the window) git must fail instead of waiting for a password.
 [[ -t 0 ]] || export GIT_TERMINAL_PROMPT=0
+
+step() { printf '→ git %s\n' "$*"; git -C "$repo" "$@"; }
+g="git -C $(printf '%q' "$repo")"
+explain() { printf '→ why: %s\n→ fix: %s\n' "$1" "$2"; }
+said() { grep -qiE "$1" "$log"; }
+explain_remote() { # explain_remote VERB: sign-in and network trouble, for pull and push alike
+    if said 'permission denied|could not read (username|password)|authentication failed|terminal prompts disabled|host key verification failed'; then
+        explain "The remote did not accept your sign-in. ${1^} once in a terminal, where git can ask you." "$g $1"
+    elif said 'could not resolve host|could not connect|failed to connect|connection (timed out|refused)|network is unreachable'; then
+        explain "The remote could not be reached. Check your connection, then $1 again." "$g $1"
+    fi
+}
+if [[ $sub == fetch ]]; then
+    timeout 30 git -C "$repo" fetch --quiet </dev/null >/dev/null 2>&1 || true
+    sub=status
+fi
 
 case $sub in
     status)
@@ -35,12 +59,43 @@ case $sub in
         fi
         printf 'repo=%s\nbranch=%s\nupstream=%s\nahead=%s\nbehind=%s\n\x1e\n' "$repo" "$branch" "$upstream" "${ahead:-0}" "${behind:-0}"
         git -C "$repo" -c core.quotePath=false status --porcelain=v1 --untracked-files=all
+        printf '\x1e\n'
+        ((${behind:-0} == 0)) || git -C "$repo" log -n 20 --format='%h%x09%s' 'HEAD..@{u}' 2>/dev/null
+        exit 0
+        ;;
+    pull)
+        if ! git -C "$repo" symbolic-ref -q HEAD >/dev/null; then
+            explain 'No branch is checked out, so there is nothing to pull into.' "$g switch BRANCH"
+            exit 1
+        fi
+        if ! git -C "$repo" rev-parse '@{u}' >/dev/null 2>&1; then
+            explain 'This branch does not follow a remote branch, so there is nothing to pull.' "$g branch -u origin/$(git -C "$repo" symbolic-ref --short -q HEAD)"
+            exit 1
+        fi
+        busy() { [[ -d $(git -C "$repo" rev-parse --path-format=absolute --git-path rebase-merge) || -d $(git -C "$repo" rev-parse --path-format=absolute --git-path rebase-apply) ]]; }
+        if busy; then
+            explain 'A rebase you started earlier is not finished. Finish or abort it first.' "$g status"
+            exit 1
+        fi
+        log=$(mktemp) || exit 1
+        trap 'rm -f "$log"' EXIT
+        LC_ALL=C.UTF-8 step pull --rebase --autostash 2>&1 | tee "$log"
+        rc=${PIPESTATUS[0]}
+        if ((rc)) && busy; then
+            files=$(git -C "$repo" diff --name-only --diff-filter=U | head -n 5 | paste -sd' ')
+            step rebase --abort
+            explain "You and the remote changed the same lines${files:+ in $files}. Nothing was changed here. Pull in a terminal to choose between them." "$g pull --rebase --autostash"
+        elif ((rc == 0)) && said 'autostash resulted in conflicts'; then
+            # Git reports success, but the uncommitted changes are not back in the files.
+            explain 'The commits are in, but your uncommitted changes touch the same lines. Git kept them in its stash.' "$g stash pop"
+            rc=1
+        elif ((rc)); then
+            explain_remote pull
+        fi
+        exit "$rc"
         ;;
     run)
         message=${3:-update config}
-        step() { printf '→ git %s\n' "$*"; git -C "$repo" "$@"; }
-        g="git -C $(printf '%q' "$repo")"
-        explain() { printf '→ why: %s\n→ fix: %s\n' "$1" "$2"; }
         # A commit made here would belong to no branch and could not be pushed.
         if ! git -C "$repo" symbolic-ref -q HEAD >/dev/null; then
             branch=$(git -C "$repo" for-each-ref --format='%(refname:short)' refs/heads | grep -xE 'main|master' | head -n 1)
@@ -64,7 +119,6 @@ case $sub in
         LC_ALL=C.UTF-8 step push 2>&1 | tee "$log"
         rc=${PIPESTATUS[0]}
         ((rc)) || exit 0
-        said() { grep -qiE "$1" "$log"; }
         if said 'fetch first|non-fast-forward'; then
             explain 'The remote has commits you do not have here yet. Bring them in, then push again.' "$g pull --rebase"
         elif said 'no configured push destination'; then
@@ -73,10 +127,8 @@ case $sub in
             branch=$(git -C "$repo" symbolic-ref --short -q HEAD)
             remote=$(git -C "$repo" remote | grep -x origin || git -C "$repo" remote | head -n 1)
             explain 'This branch was never pushed, so git does not know where it goes. Run this once.' "$g push -u $remote $(printf '%q' "$branch")"
-        elif said 'permission denied|could not read (username|password)|authentication failed|terminal prompts disabled|host key verification failed'; then
-            explain 'The remote did not accept your sign-in. Push once in a terminal, where git can ask you.' "$g push"
-        elif said 'could not resolve host|could not connect|failed to connect|connection (timed out|refused)|network is unreachable'; then
-            explain 'The remote could not be reached. Check your connection, then push again.' "$g push"
+        else
+            explain_remote push
         fi
         exit "$rc"
         ;;

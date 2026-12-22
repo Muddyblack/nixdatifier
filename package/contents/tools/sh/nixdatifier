@@ -15,7 +15,7 @@ here=$(dirname "$(realpath "$0")")
 profiles=/nix/var/nix/profiles
 version=$(jq -r '.KPlugin.Version // empty' "$here/../../../metadata.json" 2>/dev/null)
 
-COMMANDS="generations updates diff disk health cve doctor hosts status history info hash profiles profile secrets persist dev path why preview notes snapshot update push rebuild run commands watch switch boot rollback delete clean gc optimise menu config completion help"
+COMMANDS="generations updates diff disk health cve doctor hosts status history info hash profiles profile secrets persist dev search path why preview notes snapshot update pull push rebuild run commands watch switch boot rollback keep delete clean gc optimise menu config completion help"
 OPTIONS="--json --plain --flake --yes --dry-run --refresh --priv --label --check --limit --all --older-than --keep --quiet --color --roots --secrets --source --host --days --shells --config --updates --optimise --generation --message --help --version"
 
 # One entry per command: "<usage>|<summary>|<detail>". The overview, `help CMD`
@@ -39,12 +39,14 @@ help_entry() {
         secrets) echo "secrets [--secrets DIR] [--source FILE]#sops/agenix secret names and freshness (never values)#Defaults: /run/secrets or /run/agenix.d; the source file is found in the flake. Env: NIXDATIFIER_SECRETS, NIXDATIFIER_SECRETS_SOURCE." ;;
         persist) echo "persist [status|sizes|ls [DIR]|scan|cleanup|rm PATH...]#impermanence: what survives a reboot#status shows the persistent areas; sizes measures entries; ls lists a folder; scan looks for suspicious autostart hooks; cleanup finds temp and stale data (--days N, default 180); rm deletes a path inside a persistent area (asks first). Extra roots: --roots /a:/b or NIXDATIFIER_PERSIST. NIXDATIFIER_IMP_ALL=1 includes data disks." ;;
         dev) echo "dev [list|show DIR|shells DIR|pkgs DIR SHELL|clear DIR]#direnv/flake dev environments#list shows projects direnv knows with their .direnv cache size; show describes one (--shells also evaluates its devShells); clear removes DIR/.direnv (asks first)." ;;
+        search) echo "search [packages|options] WORD...#find nixpkgs packages and NixOS options, with the line to add to your configuration#Searches names and descriptions; every word must match. Without packages or options it looks for both. The lists come from the NixOS channel of your release (about 12 MB, fetched on first use and every two weeks; --refresh fetches them now), so nothing is evaluated and what you search for stays on this machine. --limit N shows more (default 15). NIXDATIFIER_SEARCH_CHANNEL picks another channel, like nixos-unstable." ;;
         path) echo "path NAME [VERSION] [--generation N]#store paths of a package in a generation's closure#Default generation: the running system." ;;
         why) echo "why NAME|STORE-PATH [VERSION] [--generation N] [--all]#why a package is in the system: the dependency chain that pulls it in#Shows the shortest chain from the system down to the package (like nix why-depends) and what pulls it in: an environment.systemPackages entry, a service, Home Manager, /etc or a part of the system itself. --all lists one chain per thing that pulls it in, shortest first. Default generation: the running system. NAME matches name-VERSION in the closure; a store path is exact." ;;
         preview) echo "preview INPUT#which packages would change if INPUT were updated#Dry-run build with the input overridden; downloads only the flake source. --host NAME picks the configuration (default: this host; see: help hosts). Once the running system was scanned for CVEs (see: help cve), it also says which known vulnerabilities the update would fix or introduce." ;;
         notes) echo "notes INPUT#upstream releases and commits between your lock and latest#GitHub only; set GITHUB_TOKEN or github_token_file to lift the rate limit." ;;
         snapshot) echo "snapshot [REPO]#remember which config commit built the running generation#Run it after a rebuild (the window does it automatically) so 'diff --config' can compare your .nix files. 'generations' records it too when a flake is found." ;;
         update) echo "update [INPUT...]#nix flake update (all inputs, or only the named ones) in the flake directory#Asks first; recorded in history." ;;
+        pull) echo "pull [status]#bring the remote's new commits into your config repository#Asks the remote what is new, lists the commits and runs git pull --rebase --autostash: your own commits and uncommitted changes go on top. When both sides changed the same lines it undoes the attempt and says which files. status only looks. Rebuild afterwards to use what came in." ;;
         push) echo "push [status] [--message TEXT]#commit everything in your config repository and push it#Runs git add -A, git commit -m TEXT (default: update config) and git push in the config repository (config key config_repo, else the flake directory). Nixdatifier is not a git client: it prints each git command and git's own output, and when git refuses (no upstream, the remote moved ahead, no credentials) it stops, says why and names the git command that fixes it. It never force-pushes. status shows the branch, its upstream, commits ahead and behind, and git status --porcelain (--plain: one STATUS<TAB>PATH row per file). Asks first, showing what will be committed; recorded in history. Without a terminal git does not ask for a password: use an ssh key or a credential helper."
             ;;
         rebuild) echo "rebuild [switch|boot|test|dry-build|plan|status|log]#rebuild the system (switch by default)#Runs your command labelled 'rebuild' (see: help commands) from the flake directory, exactly as saved; it gets the mode in NIXDATIFIER_REBUILD_MODE. Without one it runs nh os MODE DIR when nh is installed, else nixos-rebuild MODE --flake DIR as root (see --priv), shown through nom in a terminal when nom is installed (NIXDATIFIER_REBUILD_TOOL=nixos-rebuild skips nh). boot makes it the next boot only, test activates it until reboot, dry-build only shows what would be built and fetched. plan: what each mode would run. status: the running (or last) rebuild, whichever front end started it: phase, derivations built, paths fetched, download size and its last lines (--limit N lines). log: its whole output. Asks first; one at a time with other changes; recorded in history." ;;
@@ -54,6 +56,7 @@ help_entry() {
         switch) echo "switch N#make generation N the running system now#Asks first. Needs root (sudo by default, see --priv)." ;;
         boot) echo "boot N#make generation N the next boot only#Asks first. Reboot to use it." ;;
         rollback) echo "rollback#switch to the generation before the running one#Asks first." ;;
+        keep) echo "keep [N [NOTE] | rm N]#mark a generation as good, so no cleanup here deletes it#Without a number it lists the kept ones. delete refuses a kept generation, and clean, gc --all and gc --older-than leave it alone. The mark is nixdatifier's own: nix-collect-garbage -d in a terminal, nix.gc.automatic and a cleanup command of your own do not know it." ;;
         delete) echo "delete N... (or --keep N [--older-than DAYS])#delete generations; never the running or booted one#--keep N keeps the N newest; --older-than DAYS selects by age; together both must match. Lists what it will remove before asking." ;;
         clean) echo "clean [--keep N] [--older-than DAYS] [--optimise]#one step: delete old generations, then collect garbage#Defaults: keep the 5 newest and delete generations older than 14 days (never the running or booted one), then run gc. --optimise also hard-links identical files afterwards (see: help optimise). Asks once per step; --yes for none. On non-NixOS it only collects garbage." ;;
         gc) echo "gc [--older-than 14d | --all]#collect garbage#--all also deletes every old generation (nix-collect-garbage -d)." ;;
@@ -148,15 +151,28 @@ config_var() { # config_var KEY: the environment variable a key stands for
         preview_warn) echo NIXDATIFIER_PREVIEW_WARN ;; cve_nix_run) echo NIXDATIFIER_CVE_NIX_RUN ;;
         cve_whitelist) echo NIXDATIFIER_CVE_WHITELIST ;; hosts) echo NIXDATIFIER_HOSTS ;; esac
 }
-config_file_get() { [[ -f $CONFIG_FILE ]] && sed -n "s/^$1=//p" "$CONFIG_FILE" | tail -1; return 0; }
+# Builtins only: every command reads the settings, so a process per key adds up.
+config_file_get() {
+    local line value=''
+    [[ -f $CONFIG_FILE ]] || return 0
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ $line != "$1="* ]] || value=${line#*=}
+    done <"$CONFIG_FILE"
+    [[ -z $value ]] || printf '%s\n' "$value"
+}
 COMMANDS_FROM_ENV=${NIXDATIFIER_COMMANDS:+1}
 NIXDATIFIER_HOSTS_ENV=${NIXDATIFIER_HOSTS:+1}
 if [[ -f $CONFIG_FILE ]]; then
+    declare -A _saved=()
+    while IFS= read -r _v || [[ -n $_v ]]; do
+        [[ $_v != ?*=* ]] || _saved[${_v%%=*}]=${_v#*=}
+    done <"$CONFIG_FILE"
     for _k in $CONFIG_KEYS; do
-        _v=$(config_file_get "$_k"); _e=$(config_var "$_k")
-        [[ -z $_v || -n ${!_e:-} ]] || export "$_e=$_v"
+        [[ -n ${_saved[$_k]:-} ]] || continue
+        _e=$(config_var "$_k")
+        [[ -n ${!_e:-} ]] || export "$_e=${_saved[$_k]}"
     done
-    unset _k _v _e
+    unset _k _v _e _saved
 fi
 
 fmt=text yes=0 dry=0 refresh=0 quiet=0 priv=${NIXDATIFIER_PRIV:-sudo} flake=${NIXDATIFIER_FLAKE:-} label='' check=0 all=0 limit=0
@@ -331,13 +347,19 @@ generation_rows() {
     done <<<"$raw" | sort -t$'\t' -k1,1nr | awk -F'\t' -v OFS='\t' '
         $4 == 1 && seenA++ { $4 = 0 } $5 == 1 && seenB++ { $5 = 0 } { print }'
 }
+kept_json() { # the generations marked with keep: [{number, note, time}]; this machine only
+    [[ -z $remote_target ]] || { echo '[]'; return 0; }
+    "$here/keep-generation" list | jq -Rnc '[inputs | split("\t") | {number: (.[0] | tonumber), note: (.[3] // ""), time: (.[2] | tonumber? // 0)}]'
+}
 generations_json() {
     local rows
     rows=$(generation_rows) || return 1
     if [[ -z $rows ]]; then echo '[]'; return 0; fi
-    printf '%s\n' "$rows" | jq -Rn --argjson limit "$limit" '
-        [inputs | split("\t") | {number: (.[0] | tonumber), date: .[1], storePath: .[2],
-            active: (.[3] == "1"), booted: (.[4] == "1"), nixosVersion: .[5], kernel: .[6]}]
+    printf '%s\n' "$rows" | jq -Rn --argjson limit "$limit" --argjson kept "$(kept_json)" '
+        ($kept | map({key: (.number | tostring), value: .note}) | from_entries) as $k
+        | [inputs | split("\t") | . as $row | {number: (.[0] | tonumber), date: .[1], storePath: .[2],
+            active: (.[3] == "1"), booted: (.[4] == "1"), nixosVersion: .[5], kernel: .[6],
+            kept: ($k | has($row[0])), note: ($k[$row[0]] // "")}]
         | if $limit > 0 then .[:$limit] else . end'
 }
 need_nixos() {
@@ -365,7 +387,7 @@ cmd_generations() {
     fi
     json=$(generations_json) || exit 1
     [[ $json != '[]' ]] || [[ -z $remote_name ]] || die "$remote_name has no NixOS generations"
-    printf '%s\n' "$json" | warn_sed='s/^([0-9]+ +[0-9-]+ [0-9:]+ +)yes/\1\x1b[33myes\x1b[0m/' render number,date,active::NEXT_BOOT,booted,nixosVersion,kernel
+    printf '%s\n' "$json" | warn_sed='s/^([0-9]+ +[0-9-]+ [0-9:]+ +)yes/\1\x1b[33myes\x1b[0m/' render number,date,active::NEXT_BOOT,booted,nixosVersion,kernel,kept,note
 }
 
 # ── Updates ─────────────────────────────────────────────────────────────────
@@ -829,6 +851,29 @@ cmd_hash() {
     [[ $out != ERROR:* ]] || die "${out#ERROR: }"
     if [[ $fmt == json ]]; then jq -Rn '[inputs] | {hash: .[0], sri: (.[1] // null)}' <<<"$out"; else printf '%s\n' "$out"; fi
 }
+cmd_search() {
+    local kind=both words out json='{}' k n=${limit}
+    case ${args[0]:-} in package | packages | pkg | pkgs) kind=packages; args=("${args[@]:1}") ;; option | options | opt | opts) kind=options; args=("${args[@]:1}") ;; esac
+    ((${#args[@]})) || usage_error 'usage: nixdatifier search [packages|options] WORD...'
+    ((n)) || n=15
+    words=("${args[@]}")
+    ((!refresh)) || export NIXDATIFIER_SEARCH_REFRESH=1
+    for k in packages options; do
+        [[ $kind == both || $kind == "$k" ]] || continue
+        note "Searching $k (the first time fetches the list)…"
+        out=$("$here/search" "$k" "$n" "${words[@]}") || { unnote; exit 1; }
+        unnote
+        json=$(jq -c --arg k "$k" --slurpfile r <(printf '%s' "$out") '.[$k] = $r[0]' <<<"$json")
+    done
+    case $fmt in
+        json) jq . <<<"$json" ;;
+        plain) jq -r '(.packages // [] | .[] | ["package", .name, .version, .description]), (.options // [] | .[] | ["option", .name, .type, .description]) | @tsv' <<<"$json" ;;
+        *) jq -r --arg b "$( ((paint)) && printf '\e[1m')" --arg d "$( ((paint)) && printf '\e[2m')" --arg x "$( ((paint)) && printf '\e[0m')" '
+            def cut($n): if length > $n then .[:$n - 1] + "…" else . end;
+            (.packages // empty | "\($b)Packages\($x)", (if length == 0 then "  none" else .[] | "  \($b)pkgs.\(.name)\($x) \($d)\(.version)\($x)  \(.description | cut(90))" end), ""),
+            (.options // empty | "\($b)Options\($x)", (if length == 0 then "  none" else .[] | "  \($b)\(.name)\($x) \($d)\(.type | cut(40))\($x)\n      \(.description | cut(110))" end), "")' <<<"$json" ;;
+    esac
+}
 cmd_profiles() {
     "$here/profile-generations" | jq -Rn '[inputs | split("\t") | select(length > 4)
         | {kind: .[0], number: (.[1] | tonumber), time: (.[2] | tonumber), current: (.[3] == "1"), path: .[4]}]' |
@@ -1042,14 +1087,15 @@ cmd_switch() { # switch (live) or boot (next boot)
 
 cmd_delete() {
     need_nixos
-    local protected n date cutoff=0 left=$keep
+    local protected kept n date cutoff=0 left=$keep
     protected=$(generation_rows | awk -F'\t' '$4 == 1 || $5 == 1 {print $1}')
+    kept=$(kept_json | jq -r '.[].number')
     if [[ -n $keep || -n $older ]]; then
         ((${#args[@]} == 0)) || usage_error 'give generation numbers or --keep/--older-than, not both'
         [[ -z $older ]] || cutoff=$(date -d "$older days ago" +%s)
         while IFS=$'\t' read -r n date _; do
             if [[ -n $keep ]] && ((left > 0)); then left=$((left - 1)); continue; fi
-            grep -qx "$n" <<<"$protected" && continue
+            grep -qx "$n" <<<"$protected"$'\n'"$kept" && continue
             if [[ -n $older ]] && (($(date -d "$date" +%s) >= cutoff)); then continue; fi
             args+=("$n")
         done < <(generation_rows)
@@ -1064,6 +1110,7 @@ cmd_delete() {
     check_gens
     for n in "${args[@]}"; do
         grep -qx "$n" <<<"$protected" && die "generation $n is the running or booted one and cannot be deleted"
+        grep -qx "$n" <<<"$kept" && die "generation $n is marked to be kept (remove the mark first: nixdatifier keep rm $n)"
     done
     confirm "Delete generation(s) ${args[*]}$(on_host)?"
     if [[ -n $remote_target ]]; then
@@ -1073,6 +1120,31 @@ cmd_delete() {
     # shellcheck disable=SC2016
     change delete 'Deleting generation…' "${args[0]}" '$PRIV "$1" --profile "$2/system" --delete-generations "${@:3}"' \
         "$(resolved nix-env)" "$profiles" "${args[@]}"
+}
+
+cmd_keep() {
+    local n=${args[0]:-} note
+    need_nixos
+    if [[ -z $n || $n == list ]]; then
+        kept_json | render number,time:t:KEPT_SINCE,note
+        [[ $fmt != text || $(kept_json) != '[]' ]] || msg 'No generation is marked. Keep one with: nixdatifier keep N "why"'
+        return 0
+    fi
+    if [[ $n == rm || $n == remove ]]; then
+        n=${args[1]:-}
+        [[ $n =~ ^[1-9][0-9]*$ ]] || usage_error 'usage: nixdatifier keep rm N'
+        ((dry)) && { echo "[dry-run] remove the mark from generation $n"; return 0; }
+        "$here/keep-generation" remove "$n" || die "could not change the marks"
+        msg "Generation $n can be cleaned up again."
+        [[ $fmt != json ]] || jq -n --argjson n "$n" '{ok: true, generation: $n, kept: false}'
+        return 0
+    fi
+    note="${args[*]:1}" args=("$n")
+    check_gens
+    ((dry)) && { echo "[dry-run] keep generation $n"; return 0; }
+    "$here/keep-generation" add "$n" "$note" || die "could not keep generation $n"
+    msg "Generation $n is kept: no cleanup here deletes it."
+    [[ $fmt != json ]] || jq -n --argjson n "$n" '{ok: true, generation: $n, kept: true}'
 }
 
 cmd_clean() {
@@ -1089,15 +1161,42 @@ cmd_clean() {
     args=()
     cmd_optimise
 }
+# nix-collect-garbage -d deletes old generations of every profile and cannot skip
+# one. With a kept generation the same is done step by step: the system profile by
+# number, the others as nix would, then a plain collection. One root command, so
+# pkexec asks once.
+# shellcheck disable=SC2016
+GC_AROUND='env=$1 gc=$2 dir=$3 spec=$4; shift 4
+if (($#)); then "$env" --profile "$dir/system" --delete-generations "$@" || exit; fi
+for p in "$dir"/* "$dir"/system-profiles/* "$dir"/per-user/*/* "${HOME:-/root}"/.local/state/nix/profiles/*; do
+    [[ -L $p && $p != *-link && $p != "$dir/system" && $(readlink "$p") == *-link ]] || continue
+    "$env" --profile "$p" --delete-generations "$spec" || true
+done
+"$gc"'
+gc_around_kept() { # gc_around_kept MODE "KEPT NUMBERS"
+    local n date active booted cutoff=0 spec=old drop=()
+    [[ -z $older ]] || { spec=${older}d; cutoff=$(date -d "$older days ago" +%s); }
+    while IFS=$'\t' read -r n date _ active booted _; do
+        [[ $active == 1 || $booted == 1 || " $2 " == *" $n "* ]] && continue
+        [[ -z $older ]] || (($(date -d "$date" +%s) < cutoff)) || continue
+        drop+=("$n")
+    done < <(generation_rows)
+    # shellcheck disable=SC2016
+    change "$1" 'Cleaning Nix store…' -1 '$PRIV "$@"' "$(resolved bash)" -c "$GC_AROUND" nixdatifier-gc \
+        "$(resolved nix-env)" "$(resolved nix-collect-garbage)" "$profiles" "$spec" "${drop[@]}"
+}
 cmd_gc() {
     local flag=() mode=gc
     if ((all)); then flag=(-d); mode=gc-all
     elif [[ -n $older ]]; then flag=(--delete-older-than "${older}d"); mode=gc-${older}d; fi
-    confirm "Collect garbage${flag[*]:+ (${flag[*]})}$(on_host)?"
+    local kept=''
+    ((!${#flag[@]})) || kept=$(kept_json | jq -r 'map(.number) | join(" ")')
+    confirm "Collect garbage${flag[*]:+ (${flag[*]})}$(on_host)?${kept:+ Kept: generation $kept.}"
     if [[ -n $remote_target ]]; then
         rchange "$mode" 'Cleaning Nix store…' -1 "@PRIV@ nix-collect-garbage ${flag[*]}"
         return
     fi
+    if [[ -n $kept ]]; then gc_around_kept "$mode" "$kept"; return; fi
     # shellcheck disable=SC2016
     change "$mode" 'Cleaning Nix store…' -1 '$PRIV "$@"' "$(resolved nix-collect-garbage)" "${flag[@]}"
 }
@@ -1167,16 +1266,18 @@ config_repo() { # the config repository: config_repo, else the flake directory
     [[ -d $repo ]] || die "config repository $repo does not exist"
     realpath "$repo"
 }
-push_status_json() { # push_status_json REPO: git-push status as JSON
+push_status_json() { # push_status_json REPO [fetch]: git-push status as JSON
     local raw
-    raw=$("$here/git-push" status "$1") || return 1
+    raw=$(NOTE='Asking the remote…'; [[ ${2:-} != fetch ]] || note "$NOTE"; "$here/git-push" "${2:-status}" "$1") || return 1
+    [[ ${2:-} != fetch ]] || unnote
     jq -Rs '(split("\u001e\n")) as $p
         | ($p[0] | split("\n") | map(select(test("=")) | capture("^(?<key>[^=]+)=(?<value>.*)$")) | from_entries) as $m
         | ($p[1] // "" | split("\n") | map(select(length > 3) | {status: .[0:2], path: .[3:]})) as $files
         | {repo: $m.repo, branch: (if $m.branch == "" then null else $m.branch end),
            upstream: (if $m.upstream == "" then null else $m.upstream end),
            ahead: ($m.ahead | tonumber), behind: ($m.behind | tonumber),
-           clean: ($files | length == 0), files: $files}' <<<"$raw"
+           clean: ($files | length == 0), files: $files,
+           incoming: ($p[2] // "" | split("\n") | map(select(test("\t")) | split("\t") | {commit: .[0], subject: (.[1:] | join(" "))}))}' <<<"$raw"
 }
 push_show() { # push_show JSON: the status in the chosen format
     case $fmt in
@@ -1184,10 +1285,31 @@ push_show() { # push_show JSON: the status in the chosen format
         plain) jq '.files' <<<"$1" | render status,path ;;
         *) jq -r '"Repo     \(.repo)",
             "Branch   \(.branch // "(detached HEAD)")\(if .upstream then " → \(.upstream)  (\(.ahead) ahead, \(.behind) behind)" else "  (no upstream)" end)",
+            (if .behind > 0 then "Incoming \(.behind)", (.incoming[] | "  \(.commit)  \(.subject)") else empty end),
             (if .clean then "Changes  none" else "Changes  \(.files | length)", (.files[]
                 | (if .status == "??" or (.status | test("A")) then "new     " elif (.status | test("U")) then "conflict" elif (.status | test("D")) then "deleted "
                    elif (.status | test("R")) then "renamed " else "modified" end) as $word | "  \($word)  \(.path)") end)' <<<"$1" ;;
     esac
+}
+cmd_pull() {
+    local sub=${args[0]:-} repo json
+    case $sub in '' | status) ;; *) unknown_name 'pull subcommand' "$sub" 'status' ;; esac
+    repo=$(config_repo) || exit 1
+    json=$(push_status_json "$repo" fetch) || die "cannot read the git status of $repo"
+    if [[ $sub == status ]]; then
+        if [[ $fmt == plain ]]; then jq .incoming <<<"$json" | render commit,subject; else push_show "$json"; fi
+        return 0
+    fi
+    if [[ $(jq '.behind == 0 and .upstream != null' <<<"$json") == true ]]; then
+        msg "Nothing to pull: $repo has everything from $(jq -r .upstream <<<"$json")."
+        [[ $fmt != json ]] || jq -n '{ok: true, action: "pull", exitCode: 0, generation: null}'
+        return 0
+    fi
+    [[ $fmt != text ]] || ((quiet)) || { push_show "$json"; echo; }
+    confirm "Pull $(jq -r .behind <<<"$json") commit(s) into $repo?"
+    if ((dry)); then printf '[dry-run] git -C %q pull --rebase --autostash\n' "$repo"; return 0; fi
+    # shellcheck disable=SC2016
+    change pull "Pulling config repository…" -1 '"$1" pull "$2"' "$here/git-push" "$repo"
 }
 cmd_push() {
     local sub=${args[0]:-} repo json message=${push_message:-update config}
@@ -1362,7 +1484,12 @@ rebuild_status_text() { # the progress JSON on stdin, for people
             (if .toBuild > 0 or .built > 0 then "  built: \(.built)\(if .toBuild > 0 then "/\(.toBuild)" else "" end) \(if ([.built, .toBuild] | max) == 1 then "derivation" else "derivations" end)" else empty end),
             (if .toFetch > 0 or .fetched > 0 then "  fetched: \(.fetched)\(if .toFetch > 0 then "/\(.toFetch)" else "" end) \(if ([.fetched, .toFetch] | max) == 1 then "path" else "paths" end)\(if .downloadBytes > 0 then " (\(.downloadBytes | hb) download)" else "" end)" else empty end),
             (if .running and .current != "" then "  now: \(.current)" else empty end),
-            (if .error != "" then "  error: \(.error)" else empty end),
+            (if .failure then "", (.failure | "What went wrong: \(.title)",
+                    (if .location != "" then "  in \(.location)" else empty end),
+                    (.lines[] | "  │ \(.)"),
+                    (if .explanation != "" then "  \(.explanation)" else empty end),
+                    (if .command != "" then "  → \(.command)" else empty end))
+             elif .error != "" then "  error: \(.error)" else empty end),
             (if (.tail | length) > 0 then "", (.tail[] | "  │ \(.)") else empty end)
         end'
 }
@@ -1419,6 +1546,10 @@ cmd_rebuild() {
     # shellcheck disable=SC2016
     change rebuild "$text" -1 'cd "$1" && shift && "$@"' "$dir" "$here/rebuild" exec "$mode" "$rb_source" "$rb_display" -- "${rb_cmd[@]}"
     rc=$?
+    # Said last, under pages of output: the cause, not the errors that followed from it.
+    ((rc == 0 || quiet)) || [[ $fmt != text ]] || "$here/rebuild" progress 0 | jq -r '
+        select(.failure) | .failure | "", "What went wrong: \(.title)", (if .location != "" then "  in \(.location)" else empty end),
+        (if .explanation != "" then "  \(.explanation)" else empty end), (if .command != "" then "  → \(.command)" else empty end)' >&2
     ((rc == 0 && ! dry)) && [[ $mode == switch && -z $remote_target ]] && { (cmd_snapshot) >/dev/null 2>&1 || true; }
     return "$rc"
 }
@@ -1630,7 +1761,7 @@ interval_to_secs() { # 30m, 6h, 1d -> seconds within the window's 60..86400
     echo "$s"
 }
 gui_sync() { # gui_sync pull|push JSON: JSON holds the window's current values
-    local mode=$1 json=$2 pair g f v have out='{}'
+    local mode=$1 json=$2 pair g f v have out=()
     [[ $mode == pull || $mode == push ]] && jq -e 'type == "object"' <<<"$json" >/dev/null 2>&1 || usage_error 'usage: nixdatifier config sync pull|push JSON'
     # The first sync adopts what the window already had (nothing is lost for
     # people who used it before); afterwards the file is the one place that wins.
@@ -1662,17 +1793,17 @@ gui_sync() { # gui_sync pull|push JSON: JSON holds the window's current values
         g=${pair%%:*} f=${pair#*:}
         v=$(config_file_get "$f")
         case $g in
-            checkInterval) [[ $v =~ ^[1-9][0-9]*[mhd]$ ]] || continue; v=$(interval_to_secs "$v"); out=$(jq -c --arg g "$g" --argjson v "$v" '.[$g] = $v' <<<"$out") ;;
-            showNotifications) [[ $v == on || $v == off ]] || continue; out=$(jq -c --arg g "$g" --argjson v "$([[ $v == on ]] && echo true || echo false)" '.[$g] = $v' <<<"$out") ;;
+            checkInterval) [[ $v =~ ^[1-9][0-9]*[mhd]$ ]] || continue; out+=(json "$g" "$(interval_to_secs "$v")") ;;
+            showNotifications) [[ $v == on || $v == off ]] || continue; [[ $v == on ]] && v=true || v=false; out+=(json "$g" "$v") ;;
             # Always answer these, so clearing the file's value restores the default in the window.
-            githubUseGh | deepInputCheck | cveNixRun) out=$(jq -c --arg g "$g" --argjson v "$([[ $v == on ]] && echo true || echo false)" '.[$g] = $v' <<<"$out") ;;
-            checkTarballs | measureStore) out=$(jq -c --arg g "$g" --argjson v "$([[ $v == off ]] && echo false || echo true)" '.[$g] = $v' <<<"$out") ;;
-            previewWarnMiB) [[ $v =~ ^[0-9]+$ ]] || v=2048; out=$(jq -c --arg g "$g" --argjson v "$((10#$v))" '.[$g] = $v' <<<"$out") ;;
-            customCommands) [[ -n $v ]] || continue; out=$(jq -c --arg g "$g" --arg v "$v" '.[$g] = $v' <<<"$out") ;;
-            *) out=$(jq -c --arg g "$g" --arg v "$v" '.[$g] = $v' <<<"$out") ;;
+            githubUseGh | deepInputCheck | cveNixRun) [[ $v == on ]] && v=true || v=false; out+=(json "$g" "$v") ;;
+            checkTarballs | measureStore) [[ $v == off ]] && v=false || v=true; out+=(json "$g" "$v") ;;
+            previewWarnMiB) [[ $v =~ ^[0-9]+$ ]] || v=2048; out+=(json "$g" "$((10#$v))") ;;
+            customCommands) [[ -n $v ]] || continue; out+=(text "$g" "$v") ;;
+            *) out+=(text "$g" "$v") ;;
         esac
     done
-    echo "$out"
+    jq -nc '$ARGS.positional as $a | reduce range(0; $a | length; 3) as $i ({}; .[$a[$i + 1]] = ($a[$i + 2] | if $a[$i] == "json" then fromjson else . end))' --args -- "${out[@]}"
 }
 cmd_config() {
     local sub=${args[0]:-list} key=${args[1]:-} k v e src
@@ -1793,6 +1924,8 @@ completion_candidates() {
                 case $command in
                     diff) ((${#positional[@]} < 2)) && choices=$(generation_rows | cut -f1) ;;
                     switch | boot) ((${#positional[@]} == 0)) && choices=$(generation_rows | cut -f1) ;;
+                    keep) if ((${#positional[@]} == 0)); then choices="rm $(generation_rows | cut -f1)"; elif [[ ${positional[0]} == rm ]]; then choices=$(kept_json | jq -r '.[].number'); fi ;;
+                    search) ((${#positional[@]} == 0)) && choices='packages options' ;;
                     delete) choices=$(generation_rows | cut -f1) ;;
                     completion) choices='bash zsh fish install' ;;
                     watch) ((${#positional[@]} == 0)) && choices='on off status run' ;;
@@ -1800,7 +1933,7 @@ completion_candidates() {
                     rebuild) ((${#positional[@]} == 0)) && choices="$REBUILD_MODES plan status log" ;;
                     profile) if ((${#positional[@]} == 0)); then choices='list install remove upgrade clean'; elif [[ ${positional[0]} =~ ^(remove|rm|upgrade|update)$ ]]; then choices=$(profile_json 2>/dev/null | jq -r '.[].name'); fi ;;
                     history) ((${#positional[@]} == 0)) && choices='list clear' ;;
-                    optimise | cve | push) ((${#positional[@]} == 0)) && choices='status' ;;
+                    optimise | cve | push | pull) ((${#positional[@]} == 0)) && choices='status' ;;
                     run) ((${#positional[@]} == 0)) && choices=$(commands_json | jq -r '.[] | select(.label != "") | .label') ;;
                     persist) ((${#positional[@]} == 0)) && choices='status sizes ls scan cleanup rm' ;;
                     dev) ((${#positional[@]} == 0)) && choices='list show shells pkgs clear' ;;
@@ -1917,6 +2050,7 @@ case $cmd in
     secrets) cmd_secrets ;;
     persist) cmd_persist ;;
     dev) cmd_dev ;;
+    search) cmd_search ;;
     path) cmd_path ;;
     why) cmd_why ;;
     preview) cmd_preview ;;
@@ -1924,6 +2058,7 @@ case $cmd in
     snapshot) cmd_snapshot ;;
     switch | boot) cmd_switch ;;
     rollback) cmd_rollback ;;
+    keep) cmd_keep ;;
     delete) cmd_delete ;;
     gc) cmd_gc ;;
     optimise) cmd_optimise ;;
@@ -1931,6 +2066,7 @@ case $cmd in
     menu) cmd_menu ;;
     config) cmd_config ;;
     update) cmd_update ;;
+    pull) cmd_pull ;;
     push) cmd_push ;;
     rebuild) cmd_rebuild ;;
     run) cmd_run ;;

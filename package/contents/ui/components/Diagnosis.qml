@@ -43,7 +43,7 @@ ColumnLayout {
     Component.onCompleted: Qt.callLater(ensureResult)
 
     function tone(status) {
-        return status === "ok" ? UI.Theme.positive : status === "fail" ? UI.Theme.negative : status === "warn" ? UI.Theme.changed : "#8c9db5";
+        return status === "ok" ? UI.Theme.positive : status === "fail" ? UI.Theme.negative : status === "warn" ? UI.Theme.changed : UI.Theme.faint;
     }
     function mark(status) {
         return status === "ok" ? "✔" : status === "fail" ? "✘" : status === "warn" ? "!" : "·";
@@ -59,7 +59,7 @@ ColumnLayout {
             Layout.fillWidth: true
             text: diagnosis.busy ? qsTr("Checking your system…") : diagnosis.result && !diagnosis.result.isError && diagnosis.result.failures > 0 ? (diagnosis.result.failures === 1 ? qsTr("1 check failed") : qsTr("%1 checks failed").arg(diagnosis.result.failures)) : qsTr("What was checked")
             color: diagnosis.textColor
-            font.pixelSize: UI.Theme.fontPx(11, diagnosis.fs)
+            font.pixelSize: UI.Theme.fontPx(12, diagnosis.fs)
             font.weight: Font.Medium
             elide: Text.ElideRight
         }
@@ -71,7 +71,7 @@ ColumnLayout {
             tip: qsTr("Copy the full checklist for a bug report (the same as: nixdatifier doctor)")
             flatStyle: true
             implicitHeight: 27 * diagnosis.fs
-            font.pixelSize: UI.Theme.fontPx(9, diagnosis.fs)
+            font.pixelSize: UI.Theme.fontPx(10, diagnosis.fs)
             onClicked: diagnosis.copyRequested(diagnosis.report)
         }
         UI.ActionButton {
@@ -80,7 +80,7 @@ ColumnLayout {
             glyph: Qt.resolvedUrl("../assets/ic_refresh.svg")
             enabled: !diagnosis.busy
             implicitHeight: 27 * diagnosis.fs
-            font.pixelSize: UI.Theme.fontPx(9, diagnosis.fs)
+            font.pixelSize: UI.Theme.fontPx(10, diagnosis.fs)
             onClicked: diagnosis.runRequested()
         }
     }
@@ -106,7 +106,7 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: body.implicitHeight + 18
             radius: 7
-            color: problem ? UI.Theme.wash(tone, .05) : "#03ffffff"
+            color: problem ? UI.Theme.wash(tone, .05) : UI.Theme.card
             border.color: problem ? UI.Theme.wash(tone, .2) : "#0bffffff"
             RowLayout {
                 id: body
@@ -121,7 +121,7 @@ ColumnLayout {
                     horizontalAlignment: Text.AlignHCenter
                     text: diagnosis.mark(check.modelData.status)
                     color: check.tone
-                    font.pixelSize: UI.Theme.fontPx(11, diagnosis.fs)
+                    font.pixelSize: UI.Theme.fontPx(12, diagnosis.fs)
                     font.weight: Font.Bold
                     Accessible.name: check.modelData.status
                 }
@@ -132,7 +132,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: check.modelData.title
                         color: diagnosis.textColor
-                        font.pixelSize: UI.Theme.fontPx(10, diagnosis.fs)
+                        font.pixelSize: UI.Theme.fontPx(11, diagnosis.fs)
                         font.weight: Font.Medium
                         wrapMode: Text.Wrap
                     }
@@ -140,8 +140,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: check.modelData.detail
                         textFormat: Text.PlainText
-                        color: "#9fb0c7"
-                        font.pixelSize: UI.Theme.fontPx(9, diagnosis.fs)
+                        color: UI.Theme.muted
+                        font.pixelSize: UI.Theme.fontPx(10, diagnosis.fs)
                         wrapMode: Text.Wrap
                         lineHeight: 1.3
                     }
@@ -150,8 +150,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: "→ " + check.modelData.fix
                         textFormat: Text.PlainText
-                        color: check.problem ? check.tone : "#9fb0c7"
-                        font.pixelSize: UI.Theme.fontPx(9, diagnosis.fs)
+                        color: check.problem ? check.tone : UI.Theme.muted
+                        font.pixelSize: UI.Theme.fontPx(10, diagnosis.fs)
                         wrapMode: Text.Wrap
                         lineHeight: 1.3
                     }
@@ -183,7 +183,7 @@ ColumnLayout {
                         primary: true
                         accent: diagnosis.accentColor
                         implicitHeight: 27 * diagnosis.fs
-                        font.pixelSize: UI.Theme.fontPx(9, diagnosis.fs)
+                        font.pixelSize: UI.Theme.fontPx(10, diagnosis.fs)
                         onClicked: diagnosis.actionRequested(check.modelData.action)
                     }
                 }

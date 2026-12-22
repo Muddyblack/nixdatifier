@@ -526,6 +526,7 @@ Item {
                 root.applyRemoteGenerations((out || "").trim(), code, (err || "").trim());
                 return;
             }
+            root.loadKept();
             // Activation time and version follow the generation list.
             root.probeSysInfo();
             const text = (out || "").trim();
@@ -3060,6 +3061,84 @@ Item {
         }, true);
     }
 
+    // ── Kept generations ──────────────────────────────────────────────────────
+    // Marked as good on this machine: no cleanup here deletes them. The CLI
+    // enforces it; this copy only shows the mark and disables Delete.
+    property var keptGenerations: ({})      // number -> note
+    function loadKept() {
+        if (root.isRemote) {
+            root.keptGenerations = ({});
+            return;
+        }
+        sh(shq(root.scriptDir + "keep-generation") + " list", function (cmd, out, err, code) {
+            if (code === 0 && !root.isRemote)
+                root.keptGenerations = root.parseKept(out || "");
+        });
+    }
+    function parseKept(text) {
+        const kept = {};
+        for (const line of text.split("\n")) {
+            const f = line.split("\t");
+            if (parseInt(f[0], 10) > 0)
+                kept[f[0]] = f[3] || "";
+        }
+        return kept;
+    }
+    function keepGeneration(genNum, keep, note) {
+        genNum = parseInt(genNum, 10);
+        if (!(genNum > 0) || root.isRemote)
+            return;
+        const next = Object.assign({}, root.keptGenerations);
+        if (keep)
+            next[genNum] = note || "";
+        else
+            delete next[genNum];
+        root.keptGenerations = next;
+        sh(shq(root.scriptDir + "keep-generation") + (keep ? " add " + genNum + " " + shq(note || "") : " remove " + genNum), function (cmd, out, err, code) {
+            if (code !== 0)
+                root.pushToast(qsTr("Could not change the mark: ") + (err || out || "").trim(), true);
+            root.loadKept();
+        });
+    }
+
+    // ── Package and option search ─────────────────────────────────────────────
+    property var searchResult: null         // {kind, query, items} or {kind, query, isError, value}
+    property bool isSearching: false
+    property var _nextSearch: null
+    function searchNix(kind, query) {
+        if (kind !== "packages" && kind !== "options")
+            return;
+        // One at a time; only the newest words wait, whatever was typed between.
+        if (root.isSearching) {
+            root._nextSearch = [kind, query];
+            return;
+        }
+        root.isSearching = true;
+        sh(shq(root.scriptDir + "search") + " " + kind + " 40 " + shq(query), function (cmd, out, err, code) {
+            root.isSearching = false;
+            if (root._nextSearch) {
+                const next = root._nextSearch;
+                root._nextSearch = null;
+                root.searchNix(next[0], next[1]);
+                return;
+            }
+            let items = null;
+            try {
+                items = code === 0 ? JSON.parse(out || "[]") : null;
+            } catch (e) {}
+            root.searchResult = items ? {
+                kind,
+                query,
+                items
+            } : {
+                kind,
+                query,
+                isError: true,
+                value: (err || qsTr("The search did not work.")).trim().replace(/^search: /, "")
+            };
+        }, false, true);
+    }
+
     // ── Config repository: commit everything and push ────────────────────────
     // Plain git through tools/sh/git-push (status) and `nixdatifier push`
     // (the change, with its lock and history). Git's output is shown as it is.
@@ -3088,7 +3167,11 @@ Item {
             ahead: parseInt(meta.ahead, 10) || 0,
             behind: parseInt(meta.behind, 10) || 0,
             clean: files.length === 0,
-            files: files
+            files: files,
+            incoming: (parts[2] || "").split("\n").filter(l => l.indexOf("\t") > 0).map(l => ({
+                        commit: l.slice(0, l.indexOf("\t")),
+                        subject: l.slice(l.indexOf("\t") + 1)
+                    }))
         };
     }
     // git-push adds "→ why:" and "→ fix:" lines when it knows why git refused.
@@ -3102,7 +3185,8 @@ Item {
             output: lines.filter(l => !l.startsWith("→ why: ") && !l.startsWith("→ fix: ")).join("\n")
         };
     }
-    function probeGitStatus() {
+    // fetch: also asks the remote what is new, once the local status is on screen.
+    function probeGitStatus(fetch) {
         const repo = root.configRepo;
         if (!repo) {
             root.gitStatus = null;
@@ -3111,7 +3195,7 @@ Item {
         if (root.isLoadingGitStatus)
             return;
         root.isLoadingGitStatus = true;
-        sh(shq(root.scriptDir + "git-push") + " status " + shq(repo), function (cmd, out, err, code) {
+        sh(shq(root.scriptDir + "git-push") + (fetch ? " fetch " : " status ") + shq(repo), function (cmd, out, err, code) {
             root.isLoadingGitStatus = false;
             if (repo !== root.configRepo)
                 return;
@@ -3119,6 +3203,31 @@ Item {
                 isError: true,
                 value: (err || out || qsTr("Could not read the git status")).trim()
             };
+        });
+    }
+    property bool isPulling: false
+    function pullConfigRepo() {
+        const repo = root.configRepo;
+        if (!repo)
+            return;
+        if (root.isBusy) {
+            root.pushToast(qsTr("Already running another action — please wait."), true);
+            return;
+        }
+        root.isBusy = true;
+        root.isPulling = true;
+        root.pushResult = null;
+        root.currentActionType = qsTr("Pulling config repository…");
+        sh("NIXDATIFIER_CONFIG_REPO=" + shq(repo) + " " + cli("pull", root.flakePath), function (c, out, err, code) {
+            root.isBusy = false;
+            root.isPulling = false;
+            root.pushResult = Object.assign(root.parsePushResult([(out || "").trim(), (err || "").trim()].filter(t => t).join("\n"), code), {
+                pull: true
+            });
+            root.loadHistory();
+            root.probeGitStatus();
+            root.syncFlakeContext(false);
+            root.pushToast(code === 0 ? qsTr("Pulled. Rebuild to use what came in.") : qsTr("Pull failed. The Push panel says why."), code !== 0);
         });
     }
     function pushConfigRepo(message) {
@@ -3140,7 +3249,8 @@ Item {
             root.isPushing = false;
             root.pushResult = root.parsePushResult([(out || "").trim(), (err || "").trim()].filter(t => t).join("\n"), code);
             root.loadHistory();
-            root.probeGitStatus();
+            // Refused because the remote moved: look what is there, so Pull can offer it.
+            root.probeGitStatus(code !== 0);
             root.pushToast(code === 0 ? qsTr("Config repository pushed.") : qsTr("Push failed. The Push panel says why."), code !== 0);
         });
     }
@@ -3346,6 +3456,10 @@ Item {
             return;
         if (action === "delete" && (genNum === root.activeGenNum || genNum === root.bootedGenNum)) {
             root.pushToast(qsTr("The booted and next-boot generations cannot be deleted."), true);
+            return;
+        }
+        if (action === "delete" && root.keptGenerations[genNum] !== undefined) {
+            root.pushToast(qsTr("Generation %1 is marked to be kept. Remove the star first.").arg(genNum), true);
             return;
         }
         root.isBusy = true;
@@ -3904,7 +4018,14 @@ Item {
         onTriggered: Panels.check(root, false)
     }
 
+    onIsBusyChanged: refreshPendingPush()
+    // The push button's count: read on open and after anything that ran here.
+    function refreshPendingPush() {
+        if (root.expanded && root.autoStart && root.initialized && !root.isBusy && root.configRepo !== "")
+            root.probeGitStatus();
+    }
     onExpandedChanged: {
+        root.refreshPendingPush();
         // A rebuild started in a terminal (or by another window) shows here too.
         if (root.expanded && root.isNixOS && root.autoStart)
             root.pollRebuild();

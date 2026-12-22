@@ -57,29 +57,31 @@
   <a href="https://www.youtube.com/shorts/eQVtcJyeG9o"><strong>▶ Watch on YouTube Shorts</strong></a>
 </p>
 
-| Generations timeline | Flake updates |
+| Generations | Flake updates |
 | --- | --- |
-| <img src="./docs/readme/demo_timeline.svg" alt="Generations Timeline Tab" width="440"> | <img src="./docs/readme/demo_updates.svg" alt="Flake Updates Tab" width="440"> |
-| Booted and next-boot generations on one rail, with per-generation package counts and inline actions. | Pending upstream inputs, revision changes, and package previews before you update. |
+| <img src="./docs/readme/ui-generations.png" alt="Generations with booted and next-boot markers" width="440"> | <img src="./docs/readme/ui-updates.png" alt="Flake updates with an opened preview" width="440"> |
+| Every generation on one line, with what changed. Star one and no cleanup deletes it. | Download size, local builds and package changes before you update. |
 
-| Compare generations | Tools & Nix store |
+| Find packages and options | Rebuild |
 | --- | --- |
-| <img src="./docs/readme/demo_diff.svg" alt="Compare Generations Tab" width="440"> | <img src="./docs/readme/demo_tools.svg" alt="Tools Tab" width="440"> |
-| Package additions, removals, and upgrades between any two generations. | Store size, reclaimable space, cleanup, and the built-in tools. |
+| <img src="./docs/readme/ui-search.png" alt="Package search with the line to paste" width="440"> | <img src="./docs/readme/ui-rebuild-failed.png" alt="A failed rebuild with its cause" width="440"> |
+| Every nixpkgs package and NixOS option, with the line for your configuration. | When a rebuild fails, the cause comes first instead of pages of output. |
 
-| Secrets inspector | Custom commands |
+| Push and pull | Tools & Nix store |
 | --- | --- |
-| <img src="./docs/readme/demo_secrets.svg" alt="Secrets Tab" width="440"> | <img src="./docs/readme/demo_commands.svg" alt="Commands Panel" width="440"> |
-| Deployed and encrypted source secrets for sops-nix and agenix. | Your own terminal commands, run from the flake directory. |
+| <img src="./docs/readme/ui-push.png" alt="New commits on the remote and changed files" width="440"> | <img src="./docs/readme/ui-tools.png" alt="Tools and Nix store" width="440"> |
+| Your configuration repository: bring in what is new, send what you changed. | Health, packages, dev environments, secrets, store size and cleanup. |
 
 ---
 
 ## Highlights
 
 - **Generations** — timeline with booted and next-boot markers, package changes, activate, set-boot, delete.
-- **Compare** — diff any two generations; see the `.nix` changes behind each one.
+- **Compare** (in Generations) — diff any two generations; see the `.nix` changes behind each one.
 - **Flake updates** — check inputs upstream, preview the package changes, update one input.
 - **Tools** — secrets inspector, hash calculator, rebuild history, store usage, and cleanup.
+- **Search** — find nixpkgs packages and NixOS options and copy the line for your configuration.
+- **Rebuild, pull, push** — follow a rebuild live, see why one failed, keep your config repository in step.
 - **Dev environments** — direnv state, `devShells`, and stale inputs for any project folder.
 - **System health** — pending reboot, full `/boot`, end-of-life release, slow caches, failed units.
 - **Persistent folders tab** — On impermanence setups, see what survives a reboot and clean up leftovers.

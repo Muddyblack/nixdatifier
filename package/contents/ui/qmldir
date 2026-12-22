@@ -15,6 +15,7 @@ ProfileTab 1.0 ProfileTab.qml
 PushView 1.0 PushView.qml
 RebuildView 1.0 RebuildView.qml
 ProjectInfoPane 1.0 ProjectInfoPane.qml
+SearchTab 1.0 SearchTab.qml
 SecretsTab 1.0 SecretsTab.qml
 Settings 1.0 Settings.qml
 SettingsButton 1.0 SettingsButton.qml

@@ -13,7 +13,7 @@ ComboBox {
     rightPadding: 28
     topPadding: 5
     bottomPadding: 5
-    font.pixelSize: 10 * fs
+    font.pixelSize: 11 * fs
     textRole: "number"
     valueRole: "number"
     hoverEnabled: true
@@ -48,7 +48,7 @@ ComboBox {
     }
     background: Rectangle {
         radius: 6
-        color: control.hovered ? "#09ffffff" : "#05ffffff"
+        color: control.hovered ? "#09ffffff" : Theme.card
         border.color: control.activeFocus ? control.accentColor : Theme.line
     }
     delegate: ItemDelegate {
@@ -90,7 +90,7 @@ ComboBox {
             ScrollBar.vertical: UI.ScrollBar {}
         }
         background: Rectangle {
-            color: "#1b2330"
+            color: Theme.popup
             border.color: "#29a3b9de"
             radius: 7
         }

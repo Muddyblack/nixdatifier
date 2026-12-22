@@ -23,6 +23,7 @@ Item {
     signal storePathRequested(var pkg)
     signal whyRequested(var pkg, bool all)
     signal compareRequested(int genA, int genB)
+    signal backRequested
     signal copyToClipboard(string text)
     signal diffViewModePicked(string mode)
     readonly property int genA: target.currentValue || -1
@@ -31,6 +32,26 @@ Item {
     function selectPair(a, b) {
         target.currentIndex = generations.findIndex(g => g.number === a);
         source.currentIndex = generations.findIndex(g => g.number === b);
+    }
+    // Picking a pair is the request; a pair that failed is only retried by hand.
+    property string lastAsked: ""
+    function compare() {
+        const key = genA + "_" + genB;
+        if (!visible || genA <= 0 || genB <= 0 || genA === genB || result || isLoadingPairDiff || lastAsked === key)
+            return;
+        lastAsked = key;
+        compareRequested(genA, genB);
+    }
+    function swap() {
+        selectPair(genB, genA);
+        compare();
+    }
+    onIsLoadingPairDiffChanged: if (!isLoadingPairDiff)
+        Qt.callLater(compare)
+    onVisibleChanged: {
+        lastAsked = "";
+        if (visible)
+            Qt.callLater(compare);
     }
     anchors.fill: parent
     visible: activeViewMode === "diff"
@@ -43,6 +64,7 @@ Item {
     UI.ScrollView {
         id: scroll
         anchors.fill: parent
+        gutter: 12
         clip: true
         contentWidth: availableWidth
         ColumnLayout {
@@ -51,11 +73,20 @@ Item {
             spacing: 12
             RowLayout {
                 Layout.fillWidth: true
+                spacing: 6
+                UI.ActionButton {
+                    objectName: "compareBack"
+                    visible: !detailWindow.visible
+                    glyph: "go-previous"
+                    flatStyle: true
+                    tip: qsTr("Back to generations")
+                    onClicked: root.backRequested()
+                }
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("Compare generations")
                     color: root.textColor
-                    font.pixelSize: 12 * root.fs
+                    font.pixelSize: 13 * root.fs
                     font.weight: Font.Medium
                 }
                 UI.ActionButton {
@@ -76,7 +107,7 @@ Item {
                     Text {
                         text: qsTr("From")
                         color: UI.Theme.muted
-                        font.pixelSize: 9 * root.fs
+                        font.pixelSize: 10 * root.fs
                     }
                     UI.GenerationPicker {
                         id: source
@@ -89,11 +120,17 @@ Item {
                         fs: root.fs
                         Accessible.name: qsTr("From generation")
                         currentIndex: root.generations.length > 1 ? 1 : 0
+                        onActivated: root.compare()
                     }
                 }
-                Text {
-                    text: "→"
-                    color: root.accentColor
+                UI.ActionButton {
+                    objectName: "compareSwap"
+                    Layout.alignment: Qt.AlignBottom
+                    glyph: Qt.resolvedUrl("assets/ic_swap.svg")
+                    flatStyle: true
+                    tip: qsTr("Swap the two generations")
+                    enabled: root.genA > 0 && root.genB > 0
+                    onClicked: root.swap()
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -102,7 +139,7 @@ Item {
                     Text {
                         text: qsTr("To")
                         color: UI.Theme.muted
-                        font.pixelSize: 9 * root.fs
+                        font.pixelSize: 10 * root.fs
                     }
                     UI.GenerationPicker {
                         id: target
@@ -114,14 +151,8 @@ Item {
                         accentColor: root.accentColor
                         fs: root.fs
                         Accessible.name: qsTr("To generation")
+                        onActivated: root.compare()
                     }
-                }
-                UI.ActionButton {
-                    text: qsTr("Compare")
-                    Layout.alignment: Qt.AlignBottom
-                    primary: true
-                    enabled: !root.isLoadingPairDiff && root.genA > 0 && root.genB > 0
-                    onClicked: root.compareRequested(root.genA, root.genB)
                 }
             }
             PackageList {
@@ -148,10 +179,17 @@ Item {
             Text {
                 visible: !root.result && root.genA !== root.genB
                 Layout.fillWidth: true
-                text: root.isLoadingPairDiff ? qsTr("Loading package changes…") : qsTr("Choose two generations and compare their package closures.")
+                text: root.isLoadingPairDiff ? qsTr("Loading package changes…") : qsTr("No comparison for these two generations yet.")
                 wrapMode: Text.WordWrap
                 color: UI.Theme.muted
-                font.pixelSize: 10 * root.fs
+                font.pixelSize: 11 * root.fs
+            }
+            UI.ActionButton {
+                objectName: "compareRetry"
+                visible: !root.result && !root.isLoadingPairDiff && root.genA > 0 && root.genB > 0 && root.genA !== root.genB
+                text: qsTr("Compare")
+                primary: true
+                onClicked: root.compareRequested(root.genA, root.genB)
             }
         }
     }
