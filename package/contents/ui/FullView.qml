@@ -813,6 +813,7 @@ Pane {
                 preload: fullView.warmed >= 1
                 sourceComponent: UpdatesTab {
                     enableGlow: fullView.enableGlow
+                    enableMotion: fullView.enableMotion
                     objectName: "updatesView"
                     storePathCache: fullView.storePathCache
                     whyCache: fullView.whyCache
@@ -896,12 +897,24 @@ Pane {
                 }
             }
 
+            UI.Loading {
+                objectName: "pageLoading"
+                anchors.centerIn: parent
+                visible: impermanencePage.building
+                text: qsTr("Loading…")
+                accent: fullView.accentColor
+                motion: fullView.enableMotion && fullView.uiActive
+                fs: fullView.fs
+            }
             UI.LazyPage {
+                id: impermanencePage
                 anchors.fill: parent
                 anchors.rightMargin: 12
+                heavy: true
                 wanted: fullView.activeViewMode === "impermanence"
                 preload: fullView.warmed >= 3 && fullView.impermanence.detected
                 sourceComponent: ImpermanenceTab {
+                    enableMotion: fullView.enableMotion && fullView.uiActive
                     activeViewMode: fullView.activeViewMode
                     accentColor: fullView.accentColor
                     textColor: fullView.textColor

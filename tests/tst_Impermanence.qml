@@ -148,6 +148,8 @@ Item {
             wait(20);
             const review = findChild(tab, "reviewEntry-0-trash");
             verify(review !== null);
+            verify(!findChild(review, "entryCopy"), "Hover buttons are made when first needed");
+            review.forceActiveFocus();
             const reviewCopy = findChild(review, "entryCopy");
             reviewCopy.forceActiveFocus();
             keyClick(Qt.Key_Space);
@@ -219,6 +221,14 @@ Item {
             wait(20);
             const rows = findChild(tab, "impermanenceFolderRows");
             compare(rows.count, 60);
+            verify(findChild(tab, "folderEntry-entry249"), "The first screenful is there at once");
+            tryVerify(() => {
+                for (let i = 0; i < rows.count; ++i)
+                    if (!rows.itemAt(i).item)
+                        return false;
+                return true;
+            });
+            wait(20);
             const scroll = findChild(tab, "impermanenceScroll");
             scroll.contentItem.contentY = scroll.contentItem.contentHeight - scroll.contentItem.height;
             wait(20);

@@ -48,21 +48,8 @@ elif [[ "$preview_host" == single ]]; then
     preview_host=$(nix eval --json --no-write-lock-file "$FLAKE_DIR#nixosConfigurations" --apply builtins.attrNames | jq -er 'if length == 1 then .[0] else error("Host detection disabled: flake must have one NixOS configuration") end') || exit 1
 fi
 
-# ── Build a name→version map of the currently running system's packages ───────
-declare -A CURRENT_VER
-while IFS= read -r storepath; do
-    # Strip leading /nix/store/<hash>-. Builtins only: this loop runs once per
-    # path in the system closure (thousands), and forking `echo | sed` per
-    # line cost ~35 s of CPU on a 5k-path closure. A store hash never contains
-    # '-', so dropping everything up to the first '-' removes exactly the hash.
-    namever="${storepath##*/}"
-    namever="${namever#*-}"
-    namever="${namever%.drv}"
-    # Split at last numeric component: name-1.2.3 → name + 1.2.3
-    if [[ "$namever" =~ ^(.+)-([0-9][^-]*)$ ]]; then
-        CURRENT_VER["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}"
-    fi
-done < <(nix-store -q --requisites /run/current-system 2>/dev/null | grep -v '\.drv$' | sort -u)
+# The running system's paths, listed while the evaluation runs.
+exec 4< <(nix-store -q --requisites /run/current-system 2>/dev/null | grep -v '\.drv$' | sort -u)
 
 # ── Run the evaluation dry-run ────────────────────────────────────────────────
 TARGET="${FLAKE_DIR}#nixosConfigurations.${preview_host}.config.system.build.toplevel"
@@ -85,6 +72,22 @@ if [ -z "$DRY_OUT" ]; then
     echo "OK: already up to date"
     exit 0
 fi
+
+# ── Build a name→version map of the currently running system's packages ───────
+declare -A CURRENT_VER
+while IFS= read -r storepath; do
+    # Strip leading /nix/store/<hash>-. Builtins only: this loop runs once per
+    # path in the system closure (thousands), and forking `echo | sed` per
+    # line cost ~35 s of CPU on a 5k-path closure. A store hash never contains
+    # '-', so dropping everything up to the first '-' removes exactly the hash.
+    namever="${storepath##*/}"
+    namever="${namever#*-}"
+    namever="${namever%.drv}"
+    # Split at last numeric component: name-1.2.3 → name + 1.2.3
+    if [[ "$namever" =~ ^(.+)-([0-9][^-]*)$ ]]; then
+        CURRENT_VER["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}"
+    fi
+done <&4
 
 # ── Summarise the cost: sizes from the "will be fetched (…)" header, counts ───
 # from the listed paths. The headers look like (singular forms too):

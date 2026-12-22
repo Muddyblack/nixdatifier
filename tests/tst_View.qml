@@ -68,6 +68,8 @@ Item {
             mouseClick(navigation);
             compare(core.activeViewMode, "impermanence");
             verify(navigation.selected);
+            tryVerify(() => findChild(app, "impermanenceTab") && findChild(app, "impermanenceTab").visible);
+            verify(!findChild(app, "pageLoading").visible);
             verify(!app.inTools);
             compare(app.activeTool, null);
             verify(!findChild(app, "toolsOverlay").visible);
@@ -79,7 +81,7 @@ Item {
             core.impermanence = core.parseImpermanence("volatile\tyes\ttmpfs\npersist\t/persist\tbind\t1\text4\t1000\t500\t500\nentry\td\t/home/u/.ssh\t/persist/home/u/.ssh\n");
             core.impermanenceListing = core.parseImpermanenceListing("D\t/persist/home/u\t/persist\t5000\t12\t1700000000\n" + "C\td\t4000\t10\t1700000000\t1700000000\t755\tu\th\t\t.cache\n" + "C\td\t1000\t2\t1700000000\t1700000000\t700\tu\th\t\t.ssh\n");
             core.activeViewMode = "impermanence";
-            wait(50);
+            tryVerify(() => findChild(app, "impermanenceTab") && findChild(app, "impermanenceTab").visible);
             const tab = findChild(app, "impermanenceTab");
             verify(tab.visible);
             compare(tab.shownItems.length, 2);
@@ -118,7 +120,7 @@ Item {
         function test_folder_navigation_goes_back_to_the_kept_list() {
             core.impermanence = core.parseImpermanence("volatile\tyes\ttmpfs\npersist\t/persist\tbind\t1\text4\t1000\t500\t500\nentry\td\t/home/u/.config/Code\t/persist/home/u/.config/Code\n");
             core.activeViewMode = "impermanence";
-            wait(20);
+            tryVerify(() => findChild(app, "impermanenceTab") && findChild(app, "impermanenceTab").visible);
             const tab = findChild(app, "impermanenceTab");
             commandSpy.clear();
             tab.openFolder("/persist/home/u/.config/Code", "VS Code settings");
@@ -138,7 +140,7 @@ Item {
             core.impermanence = core.parseImpermanence("volatile\tyes\ttmpfs\npersist\t/persist\tbind\t1\text4\t1000\t500\t500\n");
             core.impermanenceCleanup = core.parseImpermanenceCleanup("M\t1000\t180\nT\tApplication cache\t900\t5\t/persist/home/u/.cache/x\nT\tTrash\t100\t5\t/persist/home/u/.local/share/Trash\n" + "S\td\t500\t3\t10\t/persist/home/u/old\n", 180);
             core.activeViewMode = "impermanence";
-            wait(20);
+            tryVerify(() => findChild(app, "impermanenceTab") && findChild(app, "impermanenceTab").visible);
             const tab = findChild(app, "impermanenceTab");
             tab.setLens("cleanup");
             compare(tab.tidy("/persist/home/u/old"), "~/old");
@@ -166,7 +168,7 @@ Item {
             core.impermanence = core.parseImpermanence("volatile\tyes\ttmpfs\npersist\t/persist\tbind\t3\tbtrfs\t1000\t500\t500\nmount\t/home\tbtrfs\t1000\t500\t500\n" + "entry\td\t/home/u/.config/Code\t/persist/home/u/.config/Code\nentry\td\t/home/u/.ssh\t/persist/home/u/.ssh\nentry\td\t/var/lib/bluetooth\t/persist/var/lib/bluetooth\n");
             core.impermanenceSizes = core.parseImpermanenceSizes("E\td\t5000\t1700000000\t/home/u/.config/Code\t/persist/home/u/.config/Code\n" + "E\td\t90\t1700000000\t/home/u/.ssh\t/persist/home/u/.ssh\nE\td\t700\t1700000000\t/var/lib/bluetooth\t/persist/var/lib/bluetooth\n");
             core.activeViewMode = "impermanence";
-            wait(50);
+            tryVerify(() => findChild(app, "impermanenceTab") && findChild(app, "impermanenceTab").visible);
             const tab = findChild(app, "impermanenceTab");
             tab.closeFolder();
             tab.lens = "folders";
@@ -414,9 +416,10 @@ Item {
             const view = findChild(app, "updatesView"), button = findChild(view, "toggle-nixpkgs");
             verify(button);
             verify(findChild(view, "update-nixpkgs").tip.indexOf("nixpkgs") >= 0);
-            verify(findChild(view, "source-nixpkgs").tip.length > 0);
+            verify(!findChild(view, "source-nixpkgs"), "Details are built when the card opens");
             mouseClick(button);
             verify(view.openPreviews.nixpkgs);
+            verify(findChild(view, "source-nixpkgs").tip.length > 0);
             wait(30); // let the opened card lay out before clicking it again
             core.isDryRunning = true;
             mouseClick(button);
@@ -856,6 +859,42 @@ Item {
             core.optimiseStatus = null;
             core.optimiseEstimate = null;
             core.activeViewMode = "timeline";
+        }
+        function test_closed_generations_stay_light() {
+            core.selectedGenNum = -1;
+            wait(20);
+            const row = findChild(app, "generationList").itemAtIndex(1);
+            verify(!findChild(row, "generationWindow-660"), "No window before it is opened");
+            verify(!findChild(row, "keep-660"), "No panel while closed");
+            core.selectedGenNum = 660;
+            verify(findChild(row, "keep-660").visible);
+            core.selectedGenNum = -1;
+            tryVerify(() => !findChild(row, "keep-660"));
+        }
+        function test_opened_generation_shows_that_it_is_loading() {
+            core.detailsCache = {
+                661: {
+                    partial: true,
+                    diff: []
+                }
+            };
+            core.isLoadingDetails = true;
+            core.selectedGenNum = 661;
+            const row = findChild(app, "generationList").itemAtIndex(0);
+            verify(findChild(row, "detailsLoading-661").visible);
+            verify(!findChild(row, "packageSearch"), "Not an empty list while loading");
+            core.isLoadingDetails = false;
+            verify(!findChild(row, "detailsLoading-661").visible);
+            tryVerify(() => findChild(row, "packageSearch") && findChild(row, "packageSearch").visible);
+        }
+        function test_hovered_tab_draws_no_box() {
+            const tab = findChild(app, "tab-tools");
+            const before = String(tab.labelColor);
+            mouseMove(tab, tab.width / 2, tab.height / 2);
+            tryCompare(tab, "hovered", true);
+            verify(String(tab.labelColor) !== before);
+            compare(tab.background.color, undefined);
+            mouseMove(app, 1, 1);
         }
         function test_generation_opens_in_larger_window() {
             const list = findChild(app, "generationList");

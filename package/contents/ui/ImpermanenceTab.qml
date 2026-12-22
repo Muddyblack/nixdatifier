@@ -31,6 +31,7 @@ Item {
     property bool isAnalyzing: false
     property bool isRemoving: false
     property int staleDays: 180
+    property bool enableMotion: true
 
     property string lens: "folders"     // "folders" | "cleanup" | "security"
     property bool showDisks: false
@@ -719,13 +720,21 @@ Item {
         property color accent: tab.accentColor
         readonly property bool hasBox: selectable || checkable
         readonly property bool hovered: rowHover.hovered
+        // Buttons that only show on hover or focus are made the first time that
+        // happens; a page of rows would otherwise build hundreds of hidden ones.
+        property bool touched: false
+        onHoveredChanged: if (hovered)
+            touched = true
+        onActiveFocusChanged: if (activeFocus)
+            touched = true
         signal activated
         signal toggled
         signal deleteAsked
         signal deleteConfirmed
         signal deleteCancelled
 
-        activeFocusOnTab: (clickable || selectable) && !working
+        // Also rows that only have buttons: those are made once the row has focus.
+        activeFocusOnTab: (clickable || selectable || showCopy || canDelete) && !working
         Accessible.role: selectable ? Accessible.CheckBox : Accessible.Button
         Accessible.name: title + (subtitle ? ", " + subtitle : "")
         Accessible.checkable: selectable
@@ -872,25 +881,35 @@ Item {
                         font.weight: Font.Medium
                     }
                     // Hover actions keep their space so the size column never jumps.
-                    UI.ActionButton {
-                        visible: er.showCopy && !er.confirming
-                        opacity: er.hovered || er.activeFocus || activeFocus ? 1 : 0
-                        glyph: Qt.resolvedUrl("assets/ic_copy.svg")
-                        flatStyle: true
-                        implicitHeight: 30
-                        tip: qsTr("Copy path")
-                        objectName: "entryCopy"
-                        onClicked: tab.copyToClipboard(tab.plain(er.location))
-                    }
-                    UI.ActionButton {
-                        visible: er.canDelete && !er.confirming
-                        opacity: er.hovered || er.activeFocus || activeFocus ? 1 : 0
-                        enabled: !er.working
-                        glyph: Qt.resolvedUrl("assets/ic_delete.svg")
-                        flatStyle: true
-                        implicitHeight: 30
-                        tip: qsTr("Delete…")
-                        onClicked: er.deleteAsked()
+                    Loader {
+                        readonly property int count: (er.showCopy ? 1 : 0) + (er.canDelete ? 1 : 0)
+                        visible: count > 0 && !er.confirming
+                        active: er.touched
+                        Layout.preferredWidth: count * 30 + (count - 1) * 10
+                        Layout.preferredHeight: 30
+                        sourceComponent: RowLayout {
+                            spacing: 10
+                            UI.ActionButton {
+                                visible: er.showCopy
+                                opacity: er.hovered || er.activeFocus || activeFocus ? 1 : 0
+                                glyph: Qt.resolvedUrl("assets/ic_copy.svg")
+                                flatStyle: true
+                                implicitHeight: 30
+                                tip: qsTr("Copy path")
+                                objectName: "entryCopy"
+                                onClicked: tab.copyToClipboard(tab.plain(er.location))
+                            }
+                            UI.ActionButton {
+                                visible: er.canDelete
+                                opacity: er.hovered || er.activeFocus || activeFocus ? 1 : 0
+                                enabled: !er.working
+                                glyph: Qt.resolvedUrl("assets/ic_delete.svg")
+                                flatStyle: true
+                                implicitHeight: 30
+                                tip: qsTr("Delete…")
+                                onClicked: er.deleteAsked()
+                            }
+                        }
                     }
                     UI.ActionButton {
                         visible: er.showOpen && !er.confirming
@@ -922,37 +941,49 @@ Item {
                     wrapMode: Text.Wrap
                     Accessible.role: Accessible.StaticText
                 }
-                RowLayout {
+                Loader {
                     Layout.fillWidth: true
-                    visible: er.confirming
-                    spacing: 6
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Delete “%1” for good?").arg(er.title)
-                        textFormat: Text.PlainText
-                        color: UI.Theme.negative
-                        font.pixelSize: UI.Theme.fontPx(12, er.fs)
-                        elide: Text.ElideMiddle
-                    }
-                    UI.ActionButton {
-                        text: qsTr("Cancel")
-                        flatStyle: true
-                        implicitHeight: 30
-                        font.pixelSize: UI.Theme.fontPx(11, er.fs)
-                        onClicked: er.deleteCancelled()
-                    }
-                    UI.ActionButton {
-                        text: qsTr("Delete")
-                        primary: true
-                        accent: UI.Theme.negative
-                        implicitHeight: 30
-                        font.pixelSize: UI.Theme.fontPx(11, er.fs)
-                        enabled: !er.working
-                        onClicked: er.deleteConfirmed()
+                    active: er.confirming
+                    visible: active
+                    sourceComponent: RowLayout {
+                        spacing: 6
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Delete “%1” for good?").arg(er.title)
+                            textFormat: Text.PlainText
+                            color: UI.Theme.negative
+                            font.pixelSize: UI.Theme.fontPx(12, er.fs)
+                            elide: Text.ElideMiddle
+                        }
+                        UI.ActionButton {
+                            text: qsTr("Cancel")
+                            flatStyle: true
+                            implicitHeight: 30
+                            font.pixelSize: UI.Theme.fontPx(11, er.fs)
+                            onClicked: er.deleteCancelled()
+                        }
+                        UI.ActionButton {
+                            text: qsTr("Delete")
+                            primary: true
+                            accent: UI.Theme.negative
+                            implicitHeight: 30
+                            font.pixelSize: UI.Theme.fontPx(11, er.fs)
+                            enabled: !er.working
+                            onClicked: er.deleteConfirmed()
+                        }
                     }
                 }
             }
         }
+    }
+
+    // Holds one row of a long list. The first screenful is built at once, the
+    // rest across the following frames, so a big folder opens without a stall.
+    component RowSlot: Loader {
+        required property int index
+        asynchronous: index >= 12
+        Layout.fillWidth: true
+        Layout.preferredHeight: status === Loader.Ready ? implicitHeight : 46 * tab.fs
     }
 
     // Quiet surface that holds a list of rows; no outline.
@@ -1410,9 +1441,13 @@ Item {
                         }
                     }
                 }
-                Hint {
+                UI.Loading {
                     visible: tab.isMeasuring && !tab.sizesOk
+                    Layout.fillWidth: true
                     text: qsTr("Measuring sizes…")
+                    accent: tab.accentColor
+                    motion: tab.enableMotion
+                    fs: tab.fs
                 }
                 ErrorNotice {
                     result: tab.sizes
@@ -1422,20 +1457,22 @@ Item {
                     visible: tab.visibleRows.length > 0
                     Repeater {
                         model: tab.visibleRows
-                        EntryRow {
+                        RowSlot {
+                            id: keptSlot
                             required property var modelData
-                            required property int index
-                            path: modelData.path || modelData.source || ""
-                            location: modelData.target
-                            first: index === 0
-                            glyph: modelData.kind === "d" ? "ic_folder" : "ic_outline_box"
-                            glyphColor: modelData.kind === "d" ? tab.accentColor : tab.tertiary
-                            title: modelData.title
-                            subtitle: modelData.shown + (tab.sizesOk && modelData.newest > 0 ? " · " + qsTr("changed %1").arg(tab.ago(modelData.newest)) : "")
-                            sizeText: tab.sizesOk ? tab.sizeLabel(modelData.size, modelData.status) : "…"
-                            clickable: modelData.kind === "d"
-                            canDelete: false
-                            onActivated: tab.openFolder(modelData.source, modelData.title)
+                            sourceComponent: EntryRow {
+                                path: keptSlot.modelData.path || keptSlot.modelData.source || ""
+                                location: keptSlot.modelData.target
+                                first: keptSlot.index === 0
+                                glyph: keptSlot.modelData.kind === "d" ? "ic_folder" : "ic_outline_box"
+                                glyphColor: keptSlot.modelData.kind === "d" ? tab.accentColor : tab.tertiary
+                                title: keptSlot.modelData.title
+                                subtitle: keptSlot.modelData.shown + (tab.sizesOk && keptSlot.modelData.newest > 0 ? " · " + qsTr("changed %1").arg(tab.ago(keptSlot.modelData.newest)) : "")
+                                sizeText: tab.sizesOk ? tab.sizeLabel(keptSlot.modelData.size, keptSlot.modelData.status) : "…"
+                                clickable: keptSlot.modelData.kind === "d"
+                                canDelete: false
+                                onActivated: tab.openFolder(keptSlot.modelData.source, keptSlot.modelData.title)
+                            }
                         }
                     }
                 }
@@ -1532,9 +1569,13 @@ Item {
                 ErrorNotice {
                     result: tab.listing
                 }
-                Hint {
+                UI.Loading {
                     visible: tab.isListing
+                    Layout.fillWidth: true
                     text: qsTr("Measuring this folder…")
+                    accent: tab.accentColor
+                    motion: tab.enableMotion
+                    fs: tab.fs
                 }
                 Hint {
                     objectName: "impermanencePartialHint"
@@ -1553,31 +1594,33 @@ Item {
                     Repeater {
                         objectName: "impermanenceFolderRows"
                         model: tab.shownItems.slice(0, tab.folderLimit)
-                        EntryRow {
+                        RowSlot {
+                            id: folderSlot
                             required property var modelData
-                            required property int index
-                            objectName: "folderEntry-" + modelData.name
-                            readonly property var marker: tab.markerFor(modelData)
-                            readonly property bool deletable: !tab.isBound(modelData)
-                            path: modelData.path || modelData.source || ""
-                            first: index === 0
-                            glyph: modelData.kind === "d" ? "ic_folder" : "ic_outline_box"
-                            glyphColor: marker.tone === UI.Theme.negative ? UI.Theme.negative : modelData.kind === "d" ? tab.accentColor : tab.tertiary
-                            title: modelData.label
-                            subtitle: tab.describeItem(modelData)
-                            sizeText: tab.bytes(modelData.size)
-                            tagText: marker.text
-                            tagTone: marker.tone
-                            clickable: modelData.kind === "d"
-                            checkable: deletable
-                            selected: tab.isSelected(modelData.path)
-                            canDelete: deletable
-                            confirming: tab.pendingPath === modelData.path
-                            onActivated: tab.enter(modelData.path)
-                            onToggled: tab.toggleSelected(modelData, "item")
-                            onDeleteAsked: tab.pendingPath = modelData.path
-                            onDeleteCancelled: tab.pendingPath = ""
-                            onDeleteConfirmed: tab.removeOne(modelData.path, modelData.name)
+                            sourceComponent: EntryRow {
+                                objectName: "folderEntry-" + folderSlot.modelData.name
+                                readonly property var marker: tab.markerFor(folderSlot.modelData)
+                                readonly property bool deletable: !tab.isBound(folderSlot.modelData)
+                                path: folderSlot.modelData.path || folderSlot.modelData.source || ""
+                                first: folderSlot.index === 0
+                                glyph: folderSlot.modelData.kind === "d" ? "ic_folder" : "ic_outline_box"
+                                glyphColor: marker.tone === UI.Theme.negative ? UI.Theme.negative : folderSlot.modelData.kind === "d" ? tab.accentColor : tab.tertiary
+                                title: folderSlot.modelData.label
+                                subtitle: tab.describeItem(folderSlot.modelData)
+                                sizeText: tab.bytes(folderSlot.modelData.size)
+                                tagText: marker.text
+                                tagTone: marker.tone
+                                clickable: folderSlot.modelData.kind === "d"
+                                checkable: deletable
+                                selected: tab.isSelected(folderSlot.modelData.path)
+                                canDelete: deletable
+                                confirming: tab.pendingPath === folderSlot.modelData.path
+                                onActivated: tab.enter(folderSlot.modelData.path)
+                                onToggled: tab.toggleSelected(folderSlot.modelData, "item")
+                                onDeleteAsked: tab.pendingPath = folderSlot.modelData.path
+                                onDeleteCancelled: tab.pendingPath = ""
+                                onDeleteConfirmed: tab.removeOne(folderSlot.modelData.path, folderSlot.modelData.name)
+                            }
                         }
                     }
                 }

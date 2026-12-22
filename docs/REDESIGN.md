@@ -32,7 +32,15 @@ levels (`textColor`, `Theme.muted`, `Theme.faint`), surfaces use `Theme.card` an
 `Theme.line`, and nothing is drawn below 10 px at the default font scale.
 
 Pages other than Generations are built in the background once the popup is on screen, or
-at once when opened earlier (`shared/LazyPage.qml`), and kept. Icons are tinted once when they load. The timeline marker makes one trip and then
+at once when opened earlier (`shared/LazyPage.qml`), and kept. A heavy page shows a loading
+line instead of blocking (`heavy`). In Plasma the popup opens as an empty frame and the view is
+built inside it a slice per frame. A closed generation or update card is only its header: the
+panel, menus and larger window (`shared/LazyWindow.qml`) are made when first used. The newest
+eight generations are compared ahead of a click, and comparisons are cached by store path.
+While Updates is on screen the first five updates are evaluated ahead too, one at a time at the
+lowest priority; `run ahead` declines on battery or with less than 6 GB of memory available.
+Long folder lists build the first twelve rows at once and the rest over the next frames.
+Icons are tinted once when they load. The timeline marker makes one trip and then
 rests for six seconds, so an open window is mostly idle. A see-through or light window
 raises the contrast of the second and third text level (`Theme.translucent`, `Theme.onLight`).
 

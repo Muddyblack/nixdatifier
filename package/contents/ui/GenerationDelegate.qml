@@ -78,6 +78,7 @@ Item {
 
     readonly property bool isExpanded: gen.number === selectedGenNum
     readonly property var details: detailsCache[gen.number] || ({})
+    readonly property bool awaitingDetails: isLoadingDetails && (!details.diff || !!details.partial)
     // Parse a size string like "+45.6 MiB" or "-12 KiB" into bytes.
     function parseSizeStr(s) {
         if (!s)
@@ -181,14 +182,14 @@ Item {
         return "NixOS " + (release ? release[0] : value) + (release && day ? " · " + day : "");
     }
     readonly property color statusColor: gen.booted ? UI.Theme.positive : gen.active ? UI.Theme.changed : timelineColor
-    implicitHeight: detailWindow.visible ? headerH : generationContent.implicitHeight
+    implicitHeight: detailWindow.opened ? headerH : generationContent.implicitHeight
     height: implicitHeight
     onHeightChanged: geometryChanged()
     onYChanged: geometryChanged()
     Item {
         id: generationContent
         width: genDelegate.width
-        implicitHeight: genDelegate.headerH + (genDelegate.isExpanded ? expandedColumn.implicitHeight + 20 : 0)
+        implicitHeight: genDelegate.headerH + (genDelegate.isExpanded ? expandedPanel.implicitHeight + 20 : 0)
         height: implicitHeight
         Rectangle {
             x: genDelegate.nodeX - 4
@@ -230,7 +231,7 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onClicked: mouse => {
                     if (mouse.button === Qt.RightButton) {
-                        generationMenu.popup();
+                        genDelegate.popupMenu(generationMenu);
                         return;
                     }
                     const p = mapToItem(headerActions, mouse.x, mouse.y);
@@ -348,7 +349,7 @@ Item {
                     }
                     UI.ActionButton {
                         objectName: "openGeneration-" + genDelegate.gen.number
-                        visible: !detailWindow.visible
+                        visible: !detailWindow.opened
                         glyph: genDelegate.svg("ic_external")
                         flatStyle: true
                         // Quiet until the row is pointed at; the place stays reserved.
@@ -463,157 +464,184 @@ Item {
             Accessible.name: qsTr("Generation %1").arg(genDelegate.gen.number)
             Accessible.onPressAction: genDelegate.isExpanded ? genDelegate.collapseGen() : genDelegate.selectGen(genDelegate.gen.number)
         }
-        ColumnLayout {
-            id: expandedColumn
+        // Built while open only: most rows stay closed, and the panel is most of a row.
+        Loader {
+            id: expandedPanel
             x: 40
             y: genDelegate.headerH
             width: Math.max(0, parent.width - 52)
-            visible: genDelegate.isExpanded
-            spacing: 10
-            Text {
-                visible: genDelegate.isLoadingDetails && (!genDelegate.details.diff || !!genDelegate.details.partial)
-                text: qsTr("Loading generation details…")
-                color: genDelegate.accentColor
-                font.pixelSize: genDelegate.fpx(10)
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
+            active: genDelegate.isExpanded
+            visible: active
+            sourceComponent: ColumnLayout {
+                spacing: 10
+                UI.Loading {
+                    objectName: "detailsLoading-" + genDelegate.gen.number
+                    visible: genDelegate.awaitingDetails
                     Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: genDelegate.details.closureBytes ? qsTr("Closure size: %1").arg(UI.Theme.formatBytes(genDelegate.details.closureBytes)) : ""
-                    color: UI.Theme.muted
-                    font.pixelSize: genDelegate.fpx(10)
+                    text: qsTr("Loading generation details…")
+                    accent: genDelegate.accentColor
+                    motion: genDelegate.enableMotion && genDelegate.uiActive
+                    fs: genDelegate.fs
                 }
-                UI.ActionButton {
-                    text: genDelegate.diffMode === "prev" ? qsTr("vs. previous") : qsTr("vs. booted")
-                    tip: qsTr("Change comparison baseline")
-                    onClicked: genDelegate.diffModeToggle(genDelegate.gen.number)
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: genDelegate.details.closureBytes ? qsTr("Closure size: %1").arg(UI.Theme.formatBytes(genDelegate.details.closureBytes)) : ""
+                        color: UI.Theme.muted
+                        font.pixelSize: genDelegate.fpx(10)
+                    }
+                    UI.ActionButton {
+                        text: genDelegate.diffMode === "prev" ? qsTr("vs. previous") : qsTr("vs. booted")
+                        tip: qsTr("Change comparison baseline")
+                        onClicked: genDelegate.diffModeToggle(genDelegate.gen.number)
+                    }
+                    UI.ActionButton {
+                        objectName: "keep-" + genDelegate.gen.number
+                        visible: genDelegate.canKeep
+                        text: genDelegate.compactActions ? "" : genDelegate.kept ? qsTr("Kept") : qsTr("Keep")
+                        tip: genDelegate.kept ? qsTr("Stop keeping it, so a cleanup may delete it") : qsTr("Mark it as good: no cleanup in Nixdatifier deletes it")
+                        glyph: genDelegate.svg("ic_star")
+                        primary: genDelegate.kept
+                        accent: UI.Theme.changed
+                        onClicked: genDelegate.keepRequested(genDelegate.gen.number, !genDelegate.kept, "")
+                    }
+                    UI.ActionButton {
+                        text: genDelegate.compactActions ? "" : qsTr("Compare with…")
+                        tip: qsTr("Compare with another generation")
+                        glyph: genDelegate.svg("ic_outline_compare")
+                        onClicked: genDelegate.popupMenu(compareMenuComponent)
+                    }
                 }
-                UI.ActionButton {
-                    objectName: "keep-" + genDelegate.gen.number
-                    visible: genDelegate.canKeep
-                    text: genDelegate.compactActions ? "" : genDelegate.kept ? qsTr("Kept") : qsTr("Keep")
-                    tip: genDelegate.kept ? qsTr("Stop keeping it, so a cleanup may delete it") : qsTr("Mark it as good: no cleanup in Nixdatifier deletes it")
-                    glyph: genDelegate.svg("ic_star")
-                    primary: genDelegate.kept
-                    accent: UI.Theme.changed
-                    onClicked: genDelegate.keepRequested(genDelegate.gen.number, !genDelegate.kept, "")
+                FieldInput {
+                    objectName: "keptNote-" + genDelegate.gen.number
+                    Layout.fillWidth: true
+                    visible: genDelegate.kept && genDelegate.canKeep
+                    placeholderText: qsTr("Why keep it? For example: last one before the new kernel")
+                    Accessible.name: qsTr("Note for this generation")
+                    accent: genDelegate.accentColor
+                    textColor: genDelegate.textColor
+                    fs: genDelegate.fs
+                    readonly property string saved: genDelegate.keptNote
+                    onSavedChanged: text = saved
+                    Component.onCompleted: text = saved
+                    onEditingFinished: if (genDelegate.kept && text.trim() !== saved)
+                        genDelegate.keepRequested(genDelegate.gen.number, true, text.trim())
                 }
-                UI.ActionButton {
-                    text: genDelegate.compactActions ? "" : qsTr("Compare with…")
-                    tip: qsTr("Compare with another generation")
-                    glyph: genDelegate.svg("ic_outline_compare")
-                    onClicked: compareMenu.popup()
+                // The panel opens at once, its list fills in over the next frames.
+                Loader {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: status === Loader.Ready ? implicitHeight : 120 * genDelegate.fs
+                    asynchronous: true
+                    // An empty list would claim that nothing changed.
+                    active: !genDelegate.awaitingDetails
+                    visible: active
+                    sourceComponent: PackageList {
+                        storePathCache: genDelegate.storePathCache
+                        whyCache: genDelegate.whyCache
+                        onStorePathRequested: pkg => genDelegate.storePathRequested(pkg)
+                        onWhyRequested: (pkg, all) => genDelegate.whyRequested(pkg, all)
+                        packages: genDelegate.details.diff || []
+                        iconCache: genDelegate.iconCache
+                        metaCache: genDelegate.metaCache
+                        showPackageIcons: genDelegate.showPackageIcons
+                        enableGlow: genDelegate.enableGlow
+                        filterEnabled: genDelegate.diffFilterEnabled
+                        textColor: genDelegate.textColor
+                        accentColor: genDelegate.accentColor
+                        fs: genDelegate.fs
+                        viewMode: genDelegate.diffViewMode
+                        onCopyToClipboard: text => genDelegate.copyToClipboard(text)
+                    }
                 }
-            }
-            FieldInput {
-                objectName: "keptNote-" + genDelegate.gen.number
-                Layout.fillWidth: true
-                visible: genDelegate.kept && genDelegate.canKeep
-                placeholderText: qsTr("Why keep it? For example: last one before the new kernel")
-                Accessible.name: qsTr("Note for this generation")
-                accent: genDelegate.accentColor
-                textColor: genDelegate.textColor
-                fs: genDelegate.fs
-                readonly property string saved: genDelegate.keptNote
-                onSavedChanged: text = saved
-                Component.onCompleted: text = saved
-                onEditingFinished: if (genDelegate.kept && text.trim() !== saved)
-                    genDelegate.keepRequested(genDelegate.gen.number, true, text.trim())
-            }
-            PackageList {
-                storePathCache: genDelegate.storePathCache
-                whyCache: genDelegate.whyCache
-                onStorePathRequested: pkg => genDelegate.storePathRequested(pkg)
-                onWhyRequested: (pkg, all) => genDelegate.whyRequested(pkg, all)
-                Layout.fillWidth: true
-                packages: genDelegate.details.diff || []
-                iconCache: genDelegate.iconCache
-                metaCache: genDelegate.metaCache
-                showPackageIcons: genDelegate.showPackageIcons
-                enableGlow: genDelegate.enableGlow
-                filterEnabled: genDelegate.diffFilterEnabled
-                textColor: genDelegate.textColor
-                accentColor: genDelegate.accentColor
-                fs: genDelegate.fs
-                viewMode: genDelegate.diffViewMode
-                onCopyToClipboard: text => genDelegate.copyToClipboard(text)
-            }
-            Disclosure {
-                Layout.fillWidth: true
-                visible: !!genDelegate.configDiff.status && genDelegate.configDiff.status !== "missing"
-                title: qsTr("Configuration changes")
-                TextEdit {
-                    width: parent.width
-                    readOnly: true
-                    selectByMouse: true
-                    wrapMode: TextEdit.NoWrap
-                    text: genDelegate.configDiff.diff || genDelegate.configDiff.message || qsTr("No configuration changes")
-                    color: genDelegate.textColor
-                    font.family: UI.Theme.fixedWidthFont.family
-                    font.pixelSize: genDelegate.fpx(10)
+                Disclosure {
+                    Layout.fillWidth: true
+                    visible: !!genDelegate.configDiff.status && genDelegate.configDiff.status !== "missing"
+                    title: qsTr("Configuration changes")
+                    TextEdit {
+                        width: parent.width
+                        readOnly: true
+                        selectByMouse: true
+                        wrapMode: TextEdit.NoWrap
+                        text: genDelegate.configDiff.diff || genDelegate.configDiff.message || qsTr("No configuration changes")
+                        color: genDelegate.textColor
+                        font.family: UI.Theme.fixedWidthFont.family
+                        font.pixelSize: genDelegate.fpx(10)
+                    }
                 }
             }
         }
     }
-    UI.DetailWindow {
+    UI.LazyWindow {
         id: detailWindow
-        objectName: "generationWindow-" + genDelegate.gen.number
+        windowName: "generationWindow-" + genDelegate.gen.number
         title: qsTr("Generation #%1 — Nixdatifier").arg(genDelegate.gen.number)
         detailItem: generationContent
     }
-    Menu {
+    // Made when asked for: "Compare with…" alone has an entry per generation, so
+    // menus kept in every row would grow with the square of the list.
+    function popupMenu(component) {
+        (component.createObject(genDelegate) as Menu).popup();
+    }
+    Component {
         id: generationMenu
-        MenuItem {
-            text: qsTr("Open in larger window")
-            onTriggered: {
-                genDelegate.selectGen(genDelegate.gen.number);
-                detailWindow.open();
+        Menu {
+            onClosed: destroy()
+            MenuItem {
+                text: qsTr("Open in larger window")
+                onTriggered: {
+                    genDelegate.selectGen(genDelegate.gen.number);
+                    detailWindow.open();
+                }
             }
-        }
-        MenuItem {
-            text: qsTr("Activate now")
-            visible: genDelegate.enableLiveSwitch
-            height: visible ? implicitHeight : 0
-            enabled: !genDelegate.isBusy
-            onTriggered: genDelegate.requestAction(genDelegate.gen.number, "switch")
-        }
-        MenuItem {
-            text: qsTr("Use on next boot")
-            enabled: !genDelegate.isBusy
-            onTriggered: genDelegate.requestAction(genDelegate.gen.number, "rollback")
-        }
-        MenuItem {
-            text: genDelegate.kept ? qsTr("Stop keeping it") : qsTr("Keep it")
-            visible: genDelegate.canKeep
-            height: visible ? implicitHeight : 0
-            onTriggered: genDelegate.keepRequested(genDelegate.gen.number, !genDelegate.kept, "")
-        }
-        MenuItem {
-            text: qsTr("Delete generation")
-            visible: genDelegate.showDeleteButton
-            height: visible ? implicitHeight : 0
-            enabled: !genDelegate.isBusy && !genDelegate.gen.active && !genDelegate.gen.booted && !genDelegate.kept
-            onTriggered: genDelegate.requestAction(genDelegate.gen.number, "delete")
-        }
-        MenuItem {
-            text: qsTr("Compare with…")
-            onTriggered: compareMenu.popup()
+            MenuItem {
+                text: qsTr("Activate now")
+                visible: genDelegate.enableLiveSwitch
+                height: visible ? implicitHeight : 0
+                enabled: !genDelegate.isBusy
+                onTriggered: genDelegate.requestAction(genDelegate.gen.number, "switch")
+            }
+            MenuItem {
+                text: qsTr("Use on next boot")
+                enabled: !genDelegate.isBusy
+                onTriggered: genDelegate.requestAction(genDelegate.gen.number, "rollback")
+            }
+            MenuItem {
+                text: genDelegate.kept ? qsTr("Stop keeping it") : qsTr("Keep it")
+                visible: genDelegate.canKeep
+                height: visible ? implicitHeight : 0
+                onTriggered: genDelegate.keepRequested(genDelegate.gen.number, !genDelegate.kept, "")
+            }
+            MenuItem {
+                text: qsTr("Delete generation")
+                visible: genDelegate.showDeleteButton
+                height: visible ? implicitHeight : 0
+                enabled: !genDelegate.isBusy && !genDelegate.gen.active && !genDelegate.gen.booted && !genDelegate.kept
+                onTriggered: genDelegate.requestAction(genDelegate.gen.number, "delete")
+            }
+            MenuItem {
+                text: qsTr("Compare with…")
+                onTriggered: genDelegate.popupMenu(compareMenuComponent)
+            }
         }
     }
-    Menu {
-        id: compareMenu
-        Instantiator {
-            model: genDelegate.allGenerations
-            delegate: MenuItem {
-                required property var modelData
-                text: "#" + modelData.number
-                enabled: modelData.number !== genDelegate.gen.number
-                onTriggered: genDelegate.compareWithRequested(genDelegate.gen.number, modelData.number)
+    Component {
+        id: compareMenuComponent
+        Menu {
+            id: compareMenu
+            onClosed: destroy()
+            Instantiator {
+                model: genDelegate.allGenerations
+                delegate: MenuItem {
+                    required property var modelData
+                    text: "#" + modelData.number
+                    enabled: modelData.number !== genDelegate.gen.number
+                    onTriggered: genDelegate.compareWithRequested(genDelegate.gen.number, modelData.number)
+                }
+                onObjectAdded: (index, object) => compareMenu.insertItem(index, object)
+                onObjectRemoved: (index, object) => compareMenu.removeItem(object)
             }
-            onObjectAdded: (index, object) => compareMenu.insertItem(index, object)
-            onObjectRemoved: (index, object) => compareMenu.removeItem(object)
         }
     }
 }

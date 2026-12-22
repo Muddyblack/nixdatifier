@@ -28,6 +28,21 @@ case "$mode" in
         result=$?
         exit "$result"
         ;;
+    ahead)
+        # Heavy work nobody asked for yet: lowest priority, and only with mains
+        # power and memory to spare (an evaluation takes 2-3 GB). 75: not now.
+        [[ "${1:-}" == -- ]] && shift
+        # Tests point these at files of their own.
+        meminfo="${NIXDATIFIER_MEMINFO:-/proc/meminfo}" power="${NIXDATIFIER_POWER:-/sys/class/power_supply}"
+        available=$(awk '/^MemAvailable:/ {print $2}' "$meminfo" 2>/dev/null || true)
+        [[ "$available" =~ ^[0-9]+$ ]] && (( available >= 6 * 1048576 )) || exit 75
+        for supply in "$power"/*; do
+            # A mouse or headset has scope Device; only the machine's own battery counts.
+            [[ $(cat "$supply/status" 2>/dev/null) == Discharging && $(cat "$supply/scope" 2>/dev/null) != Device ]] && exit 75
+        done
+        renice -n 19 -p $$ >/dev/null 2>&1 || true
+        exec "$@"
+        ;;
     cached)
         scope="${1:?}"; ttl="${2:?}"; shift 2
         [[ "${1:-}" == -- ]] && shift
