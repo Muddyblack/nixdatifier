@@ -16,11 +16,17 @@
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setQuitOnLastWindowClosed(false);
-    if (argc != 5) return 2; // qs executable, config root, status file, original SVG
+    if (argc != 5) return 2; // qs executable, config root, status file, icon styles directory (or SVG)
     const QString qs = QString::fromLocal8Bit(argv[1]);
     const QString config = QString::fromLocal8Bit(argv[2]);
     const QString statusPath = QString::fromLocal8Bit(argv[3]);
-    TrayIconRenderer icons(QString::fromLocal8Bit(argv[4]));
+    const QString stylesArg = QString::fromLocal8Bit(argv[4]);
+    QMap<QString, QString> styles;
+    if (QFileInfo(stylesArg).isDir())
+        styles = TrayIconRenderer::collectStyles(stylesArg);
+    else
+        styles.insert(QStringLiteral("classic"), stylesArg);
+    TrayIconRenderer icons(styles);
     if (!icons.isValid()) return 2;
     QSystemTrayIcon tray;
     QMenu menu;
@@ -71,6 +77,7 @@ int main(int argc, char **argv) {
         state = next;
         QColor accent(state.value("accent").toString("#91bcff"));
         if (!accent.isValid()) accent = QColor("#91bcff");
+        const bool variantChanged = icons.setVariant(state.value("iconVariant").toString("classic"));
         const bool appearanceChanged = icons.setAppearance(state.value("iconStyle").toString("colored"),
                                                            accent, state.value("updates").toInt());
         const bool working = state.value("working").toBool() && state.value("motion").toBool(true);
@@ -81,7 +88,7 @@ int main(int argc, char **argv) {
             animation.stop();
             elapsed.invalidate();
         }
-        paint(appearanceChanged);
+        paint(variantChanged || appearanceChanged);
         if (!working) icons.releaseAnimationFrames();
     };
     icons.setAppearance("colored", QColor("#91bcff"), 0);

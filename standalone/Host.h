@@ -29,6 +29,7 @@ class Host : public QObject {
     Q_PROPERTY(QString statusJson MEMBER m_statusJson)
     Q_PROPERTY(QString tooltip MEMBER m_tooltip WRITE setTooltip)
     Q_PROPERTY(QString iconStyle MEMBER m_iconStyle WRITE setIconStyle)
+    Q_PROPERTY(QString iconVariant MEMBER m_iconVariant WRITE setIconVariant)
     Q_PROPERTY(QColor accent MEMBER m_accent WRITE setAccent)
     Q_PROPERTY(int updates MEMBER m_updates WRITE setUpdates)
     Q_PROPERTY(bool working MEMBER m_working WRITE setWorking)
@@ -57,6 +58,7 @@ public:
 
     void setTooltip(const QString &value);
     void setIconStyle(const QString &value);
+    void setIconVariant(const QString &value);
     void setAccent(const QColor &value);
     void setUpdates(int value);
     void setWorking(bool value);
@@ -82,6 +84,7 @@ private:
     QString m_statusJson = QStringLiteral("{\"text\":\"\",\"tooltip\":\"Nixdatifier is starting\",\"class\":\"starting\"}");
     QString m_tooltip = QStringLiteral("Nixdatifier");
     QString m_iconStyle = QStringLiteral("colored");
+    QString m_iconVariant = QStringLiteral("classic");
     QColor m_accent = QColor(QStringLiteral("#91bcff"));
     int m_updates = 0;
     bool m_working = false;

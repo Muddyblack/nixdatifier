@@ -121,6 +121,7 @@ Item {
     // Empty string = auto-detect from KDE/XDG defaults in the terminal script
     readonly property string terminalApp: root.settings.commandTerminal || ""
     readonly property string iconStyle: root.settings.iconStyle || "colored"
+    readonly property string iconVariant: root.settings.iconVariant || "classic"
 
     // ── Hosts: the other machines of the flake ────────────────────────────────
     // Empty currentHost = this machine. Choosing another re-scopes Generations,

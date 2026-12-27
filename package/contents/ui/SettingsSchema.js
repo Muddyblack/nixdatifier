@@ -436,6 +436,36 @@ var fields = [
     ]
   },
   {
+    "key": "iconVariant",
+    "tab": "Design",
+    "group": "Panel",
+    "label": "Icon style",
+    "help": "",
+    "type": "String",
+    "choices": [
+      {
+        "value": "classic",
+        "label": "Classic"
+      },
+      {
+        "value": "simple",
+        "label": "Simple"
+      },
+      {
+        "value": "flat",
+        "label": "Flat"
+      },
+      {
+        "value": "nixos",
+        "label": "NixOS"
+      },
+      {
+        "value": "nyaxowos",
+        "label": "Nyaxowos"
+      }
+    ]
+  },
+  {
     "key": "diffViewMode",
     "tab": "Behavior",
     "group": "Package changes",

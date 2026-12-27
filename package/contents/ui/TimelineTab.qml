@@ -50,6 +50,7 @@ Item {
     required property var metaCache
     required property bool showPackageIcons
     required property string iconStyle
+    required property string iconVariant
     required property var configDiffCache
     required property string activeViewMode
 
@@ -537,6 +538,7 @@ Item {
         working: visible && timelineTab.uiActive
         motion: timelineTab.enableMotion
         style: timelineTab.iconStyle
+        variant: timelineTab.iconVariant
         accent: timelineTab.accentColor
     }
 

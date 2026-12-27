@@ -10,7 +10,7 @@ HTML preview or its sample data.
 ## Appearance and interaction
 
 Monochrome UI SVGs have a white default while retaining runtime tint support.
-The flake emblem (`package/icon-emblem.svg`, drawn by `shared/Flake.qml`) keeps
+The classic flake emblem (`package/icons/styles/classic.svg`, drawn by `shared/Flake.qml`) keeps
 its colors and rotates during tracked work; loading spinners and the tray reuse it.
 The header shows the booted generation in green and, when different, an arrow to
 its amber next-boot generation. The Updates tab owns the update count. Custom

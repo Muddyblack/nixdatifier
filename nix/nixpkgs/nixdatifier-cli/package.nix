@@ -64,8 +64,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook preInstall
     dest="$out/share/nixdatifier/package"
     mkdir -p "$dest/contents" "$out/bin"
-    cp metadata.json icon-emblem.png icon-emblem.svg "$dest/"
-    install -Dm644 icon-emblem.svg "$out/share/icons/hicolor/scalable/apps/nixdatifier.svg"
+    cp metadata.json icon-emblem.png "$dest/"
+    cp -r icons "$dest/"
+    install -Dm644 icons/styles/classic.svg "$out/share/icons/hicolor/scalable/apps/nixdatifier.svg"
     cp -r contents/tools contents/code contents/icons "$dest/contents/"
     for shell in bash zsh fish; do
       ${lib.getExe bash} contents/tools/sh/nixdatifier completion $shell > nixdatifier.$shell

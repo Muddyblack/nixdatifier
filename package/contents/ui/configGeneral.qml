@@ -54,6 +54,7 @@ Kirigami.Page {
     property alias cfg_customTextColor: state.customTextColor
     property alias cfg_enableGlow: state.enableGlow
     property alias cfg_iconStyle: state.iconStyle
+    property alias cfg_iconVariant: state.iconVariant
     property alias cfg_diffViewMode: state.diffViewMode
     property alias cfg_showPackageIcons: state.showPackageIcons
     property alias cfg_compactStyle: state.compactStyle
@@ -111,6 +112,7 @@ Kirigami.Page {
     property alias cfg_customTextColorDefault: defaults.customTextColor
     property alias cfg_enableGlowDefault: defaults.enableGlow
     property alias cfg_iconStyleDefault: defaults.iconStyle
+    property alias cfg_iconVariantDefault: defaults.iconVariant
     property alias cfg_diffViewModeDefault: defaults.diffViewMode
     property alias cfg_showPackageIconsDefault: defaults.showPackageIcons
     property alias cfg_compactStyleDefault: defaults.compactStyle

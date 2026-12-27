@@ -24,6 +24,7 @@ FocusScope {
     property bool working: false
     property bool enableMotion: true
     property string iconStyle: "colored"
+    property string iconVariant: "classic"
     property string mode: "switch"
     property string hostName: ""   // rebuilding another machine over ssh
     readonly property bool custom: !!(plan && plan.custom)
@@ -98,6 +99,7 @@ FocusScope {
             working: view.working && view.visible
             enableMotion: view.enableMotion
             iconStyle: view.iconStyle
+            iconVariant: view.iconVariant
             textColor: view.textColor
             accentColor: view.accentColor
             fs: view.fs

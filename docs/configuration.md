@@ -88,11 +88,21 @@ reason; the widget also shows a notification when an upstream cannot be reached.
 | **Glow on timeline markers** | `true` | Soft glow on markers and change indicators. |
 | **Animate the flake and traveling marker** | `true` | Turn off for reduced motion. |
 | **Icon colors** | `colored` | `colored`, `white`, `black`, or `accent`. |
+| **Icon style** | `classic` | Built-in artwork: `classic`, `simple`, `flat`, `nixos`, or `nyaxowos`. |
 | **Compact representation** | `icon` | Panel look: `icon`, `number`, `both`, or `pill`. |
 | **Show pending update badge** | `true` | Update count on the panel icon. |
 | **Width** / **Height** | `600` / `740` | Popup size; resizing the popup remembers it. |
 
 On Hyprland the Design tab also has **pill mode** (`always`, `hover`, `tray`) and **popup position** (`top-left` … `bottom-right`).
+
+### Icon styles
+
+**Icon style** changes the artwork shown in the panel/pill, tray icon, window header and settings
+preview; **Icon colors** still controls its tint.
+
+- Built-in styles live in `package/icons/styles/`: `classic.svg`, `simple.svg`, `flat.svg`,
+  `nixos.svg` and `nyaxowos.svg`. They are fixed choices in the settings; there is no user icon
+  folder.
 
 ## Shared with the terminal view
 

@@ -17,8 +17,8 @@ RowLayout {
         source: Qt.resolvedUrl("../assets/ic_refresh.svg")
         isMask: true
         color: loading.accent
-        RotationAnimation on rotation {
-            running: loading.visible && loading.motion
+        RotationAnimator on rotation {
+            running: loading.motion && Theme.effectivelyVisible(loading)
             from: 0
             to: 360
             duration: 1100

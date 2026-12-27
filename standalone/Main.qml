@@ -167,6 +167,11 @@ ApplicationWindow {
     }
     Binding {
         target: host
+        property: "iconVariant"
+        value: cfg.iconVariant
+    }
+    Binding {
+        target: host
         property: "accent"
         value: core.accentColor
     }

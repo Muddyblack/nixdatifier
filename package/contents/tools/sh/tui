@@ -175,7 +175,7 @@ logo() { # logo <columns> <rows>
     [[ $mode != off && $LAYOUT == roomy && $THEME != plain ]] && command -v chafa >/dev/null || return 0
     out=${NXD_STATE:-/tmp}/logo-$mode-$1x$2
     # Our own SVG first (sharp at any size); the PNG when chafa has no SVG loader.
-    for f in "$here/../../../icon-emblem.svg" "$here/../../../icon-emblem.png" "$here/../../../icon.png"; do
+    for f in "$here/../../../icons/styles/classic.svg" "$here/../../../icon-emblem.png" "$here/../../../icon.png"; do
         [[ -f $f ]] || continue
         img=$f; rm -f "$out"
         logo_render "$img" "$1" "$2" "$mode" "$out"
@@ -749,7 +749,7 @@ about_card() { # about_card [full]: the project, its links and how to support it
     store=$(info_var store); profile=$(info_var profile)
     ver=$("$NXD_CLI" --version 2>/dev/null); ver=${ver#nixdatifier }
     tmp1=$NXD_STATE/about.l.$$ tmp2=$NXD_STATE/about.r.$$
-    svg_block "$here/../../../icon-emblem.svg" 16 7 >"$tmp1"
+    svg_block "$here/../../../icons/styles/classic.svg" 16 7 >"$tmp1"
     {
         printf '%s%s❄  nixdatifier%s  %s%s%s\n' "$B" "$P" "$X" "$D" "$ver" "$X"
         printf '%sNixOS generations, package diffs, updates and dev shells%s\n\n' "$D" "$X"

@@ -16,7 +16,8 @@ QString socketPath() {
 }
 
 Host::Host(const QString &dataDir, bool startHidden) : m_dataDir(dataDir), m_startHidden(startHidden) {
-    icons = std::make_unique<TrayIconRenderer>(m_dataDir + QStringLiteral("/package/icon-emblem.svg"));
+    icons = std::make_unique<TrayIconRenderer>(
+        TrayIconRenderer::collectStyles(m_dataDir + QStringLiteral("/package/icons/styles")));
 
     const struct {
         const char *label;
@@ -132,6 +133,10 @@ void Host::setIconStyle(const QString &value) {
     m_iconStyle = value;
     updateTray();
 }
+void Host::setIconVariant(const QString &value) {
+    m_iconVariant = value;
+    updateTray();
+}
 void Host::setAccent(const QColor &value) {
     m_accent = value;
     updateTray();
@@ -164,6 +169,7 @@ void Host::updateTray() {
     if (!icons || !icons->isValid())
         return;
     const QColor accent = m_accent.isValid() ? m_accent : QColor(QStringLiteral("#91bcff"));
+    const bool variantChanged = icons->setVariant(m_iconVariant);
     const bool changed = icons->setAppearance(m_iconStyle, accent, m_updates);
     const bool spin = m_working && m_motion;
     if (spin && !animation.isActive()) {
@@ -173,7 +179,7 @@ void Host::updateTray() {
         animation.stop();
         elapsed.invalidate();
     }
-    paint(changed);
+    paint(variantChanged || changed);
     if (!spin)
         icons->releaseAnimationFrames();
 }

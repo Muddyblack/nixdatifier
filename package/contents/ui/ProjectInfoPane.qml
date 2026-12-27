@@ -2,12 +2,15 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "SettingsTheme.js" as Theme
 import QtQuick.Window
+import "shared" as UI
 import "../code/ProjectInfo.js" as Project
 import "../code/ProjectInfoRequests.js" as InfoRequests
 
 Column {
     id: info
     property var tone: Theme.defaults
+    property string iconVariant: "classic"
+    property string iconStyle: "colored"
 
     property var counts: ({})
     property var contributorList: []
@@ -94,14 +97,14 @@ Column {
         width: parent.width
         spacing: info.showBranding ? 14 : 0
 
-        Image {
+        UI.Flake {
             visible: info.showBranding
             width: 56
             height: 56
-            source: Qt.resolvedUrl("../../icon.png")
-            sourceSize.width: 112
-            sourceSize.height: 112
-            fillMode: Image.PreserveAspectFit
+            variant: info.iconVariant
+            style: info.iconStyle
+            accent: info.accent
+            motion: false
             Accessible.name: "nixdatifier project icon"
         }
 

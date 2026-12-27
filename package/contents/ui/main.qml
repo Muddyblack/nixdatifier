@@ -56,6 +56,7 @@ PlasmoidItem {
         compactShowBadge: plasmoid.configuration.compactShowBadge
         enableMotion: plasmoid.configuration.enableMotion && plasmoid.configuration.compactAnimateIcon
         iconStyle: core.iconStyle
+        iconVariant: core.iconVariant
         onToggleExpanded: plasmoidRoot.expanded = !plasmoidRoot.expanded
     }
     // The popup itself is an empty frame, so it opens at once; the view is built a

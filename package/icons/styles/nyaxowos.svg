@@ -1,19 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="fur" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f06ad3"/>
-      <stop offset="1" stop-color="#7c4dff"/>
-    </linearGradient>
-  </defs>
-  <path d="M12 25L17 7l13 10a30 30 0 0 1 4 0L47 7l5 18a25 25 0 0 1 3 14c0 13-10 20-23 20S9 52 9 39a25 25 0 0 1 3-14z" fill="url(#fur)"/>
-  <path d="M19 14l2.5 10 7-5.5zM45 14l-2.5 10-7-5.5z" fill="#ffb8ec" opacity=".75"/>
-  <g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M32 24v19"/>
-    <path d="M32 29l-4-4M32 29l4-4M32 38l-4 4M32 38l4 4"/>
-    <path d="M24.8 27.8l14.4 8.4M24.8 36.2l14.4-8.4"/>
-    <path d="M27.5 25.6l-.9 4.6M23.9 28l4.3 1.5M36.5 38.4l.9-4.6M40.1 36l-4.3-1.5M40.1 27.8l-14.4 8.4M40.1 36.2l-14.4-8.4"/>
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN" "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
+<!-- Created using Krita: https://krita.org -->
+<svg xmlns="http://www.w3.org/2000/svg" 
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    xmlns:krita="http://krita.org/namespaces/svg/krita"
+    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+    width="77.04pt"
+    height="77.04pt"
+    viewBox="0 0 77.04 77.04">
+<defs>
+  <linearGradient id="gradient0" gradientTransform="translate(0.431240873943129, -4.9723918614874)" gradientUnits="objectBoundingBox" x1="-0.410905147361594" y1="5.00372206811324" x2="0.135332686241144" y2="5.73310745727465" spreadMethod="pad">
+   <stop stop-color="#699ad7" offset="0" stop-opacity="1"/>
+   <stop stop-color="#7eb1dd" offset="0.243451982736588" stop-opacity="1"/>
+   <stop stop-color="#7ebae4" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient1" gradientTransform="translate(0.431240873943129, -4.9723918614874)" gradientUnits="objectBoundingBox" x1="-0.410905147361594" y1="5.00372206811324" x2="0.135332686241144" y2="5.73310745727466" spreadMethod="pad">
+   <stop stop-color="#699ad7" offset="0" stop-opacity="1"/>
+   <stop stop-color="#7eb1dd" offset="0.243451982736588" stop-opacity="1"/>
+   <stop stop-color="#7ebae4" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient2" gradientTransform="translate(0.431240873943129, -4.9723918614874)" gradientUnits="objectBoundingBox" x1="-0.410905147361594" y1="5.00372206811324" x2="0.135332686241144" y2="5.73310745727466" spreadMethod="pad">
+   <stop stop-color="#699ad7" offset="0" stop-opacity="1"/>
+   <stop stop-color="#7eb1dd" offset="0.243451982736588" stop-opacity="1"/>
+   <stop stop-color="#7ebae4" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient3" gradientTransform="translate(0.431240873943129, -4.9723918614874)" gradientUnits="objectBoundingBox" x1="-0.410905147361594" y1="5.00372206811324" x2="0.135332686241144" y2="5.73310745727465" spreadMethod="pad">
+   <stop stop-color="#699ad7" offset="0" stop-opacity="1"/>
+   <stop stop-color="#7eb1dd" offset="0.243451982736588" stop-opacity="1"/>
+   <stop stop-color="#7ebae4" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient4" gradientTransform="translate(5.27799606593016, -7.02793122701246)" gradientUnits="objectBoundingBox" x1="-5.20120235360556" y1="7.03445048942064" x2="-4.66465759638904" y2="7.76666987744503" spreadMethod="pad">
+   <stop stop-color="#415e9a" offset="0" stop-opacity="1"/>
+   <stop stop-color="#4a6baf" offset="0.231686443090439" stop-opacity="1"/>
+   <stop stop-color="#5277c3" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient5" gradientTransform="translate(5.27799606593016, -7.02793122701246)" gradientUnits="objectBoundingBox" x1="-5.20120235360556" y1="7.03445048942064" x2="-4.66465759638904" y2="7.76666987744503" spreadMethod="pad">
+   <stop stop-color="#415e9a" offset="0" stop-opacity="1"/>
+   <stop stop-color="#4a6baf" offset="0.231686443090439" stop-opacity="1"/>
+   <stop stop-color="#5277c3" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient6" gradientTransform="translate(5.27799606593015, -7.02793122701246)" gradientUnits="objectBoundingBox" x1="-5.20120235360556" y1="7.03445048942064" x2="-4.66465759638904" y2="7.76666987744503" spreadMethod="pad">
+   <stop stop-color="#415e9a" offset="0" stop-opacity="1"/>
+   <stop stop-color="#4a6baf" offset="0.231686443090439" stop-opacity="1"/>
+   <stop stop-color="#5277c3" offset="1" stop-opacity="1"/>
+  </linearGradient>
+ </defs>
+<g id="layer3" transform="matrix(0.15359999693757 0 0 0.15359999693757 -24.0247613770016 143.355930837813)" fill="none">
+  <g id="g2" transform="matrix(0.99994059 0 0 0.99994059 -0.0632179799999868 33.1883769999999)" fill="none">
+   <path id="path3336-6" transform="translate(267.91541, -710.38827)" fill="url(#gradient0)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8816Z" sodipodi:nodetypes="cccccccccc"/>
+   <g id="use3439-6" transform="matrix(0.5 0.866025403784439 -0.866025403784439 0.5 -416.334158544749 -710.462564474059)" fill="none">
+    <path id="path3336-6_4d125ecb" transform="translate(267.91541, -710.38827)" fill="url(#gradient1)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8816Z" sodipodi:nodetypes="cccccccccc"/>
+   </g>
+   <g id="use3445-0" transform="matrix(0.5 -0.866025403784439 0.866025403784439 0.5 823.470405052587 -5.10773991959562)" fill="none">
+    <path id="path3336-6_44780928" transform="translate(267.91541, -710.38827)" fill="url(#gradient2)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8816Z" sodipodi:nodetypes="cccccccccc"/>
+   </g>
+   <g id="use3449-5" transform="matrix(-1 0 0 -1 814.83736 -1431.513)" fill="none">
+    <path id="path3336-6_14a8a9e0" transform="translate(267.91541, -710.38827)" fill="url(#gradient3)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8816Z" sodipodi:nodetypes="cccccccccc"/>
+   </g>
+   <path id="path4260-0" transform="translate(267.91541, -710.38827)" fill="url(#gradient4)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8817Z" sodipodi:nodetypes="cccccccccc"/>
+   <g id="use4354-5" transform="matrix(-0.5 0.866025403784439 -0.866025403784439 -0.5 -9.13781419239851 -1426.89140051621)" fill="none">
+    <path id="path4260-0_1f92c0df" transform="translate(267.91541, -710.38827)" fill="url(#gradient5)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8817Z" sodipodi:nodetypes="cccccccccc"/>
+   </g>
+   <g id="use4362-2" transform="matrix(-0.5 -0.866025403784439 0.866025403784439 -0.5 1230.8939075059 -721.0829711576)" fill="none">
+    <path id="path4260-0_7c45f983" transform="translate(267.91541, -710.38827)" fill="url(#gradient6)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8817Z" sodipodi:nodetypes="cccccccccc"/>
+   </g>
   </g>
-  <circle cx="32" cy="33.5" r="2.2" fill="#ffffff"/>
-  <circle cx="23.5" cy="39.5" r="1.8" fill="#2b163e"/>
-  <circle cx="40.5" cy="39.5" r="1.8" fill="#2b163e"/>
+ </g><g id="group0" transform="matrix(0.00390673243040942 0 0 -0.00390673243040942 -17.5166615675169 85.2201667854558)" fill="none">
+  <path id="shape0" transform="translate(16133.1763219287, 12136.9894264537)" fill="#000000" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M1866.82 2790.01C1835.82 2777.01 1783.82 2746.01 1751.82 2720.01C1697.82 2678.01 1576.82 2588.01 1016.82 2172.01C931.824 2108.01 727.824 1957.01 563.824 1835.01C390.824 1706.01 239.824 1601.01 203.824 1585.01C118.824 1546.01 72.8237 1503.01 37.8237 1430.01C-2.17632 1347.01 -9.17632 1291.01 10.8237 1212.01C32.8237 1126.01 85.8237 1052.01 155.824 1007.01C186.824 987.011 400.824 851.011 631.824 704.011C862.824 557.011 1191.82 348.011 1361.82 239.011C1532.82 129.011 1691.82 31.0106 1715.82 20.0106C1745.82 7.01057 1782.82 1.01057 1831.82 0.0105735C1955.82 -0.989426 2068.82 69.0106 2123.82 181.011C2179.82 296.011 2154.82 455.011 2064.82 544.011C2045.82 563.011 1991.82 603.011 1943.82 633.011C1792.82 728.011 1184.82 1116.01 1017.82 1224.01L914.824 1291.01L1147.82 1465.01C1702.82 1878.01 2029.82 2120.01 2152.82 2211.01C2261.82 2291.01 2306.82 2372.01 2306.82 2489.01C2306.82 2668.01 2178.82 2801.01 1997.82 2810.01C1934.82 2813.01 1911.82 2810.01 1866.82 2790.01Z" sodipodi:nodetypes="cccccccccccccccccccccc"/>
+  <path id="shape1" transform="translate(9273.72726793387, 11988)" fill="#000000" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M269.273 2768C119.273 2719 32.2727 2603 32.2727 2452C32.2727 2365 54.2727 2307 110.273 2245C130.273 2222 430.273 2015 826.273 1752C1200.27 1502 1503.27 1295 1499.27 1291C1491.27 1285 1342.27 1208 911.273 987C785.273 922 636.273 846 581.273 817C526.273 788 402.273 725 306.273 676C116.273 580 68.2727 542 26.2727 457C-7.72727 388 -8.72727 260 23.2727 190C76.2727 75 191.273 0 314.273 0C394.273 1 433.273 14 568.273 85C625.273 115 788.273 199 931.273 272C1074.27 345 1250.27 435 1321.27 472C1393.27 509 1559.27 595 1691.27 662C1823.27 729 1990.27 815 2061.27 852C2133.27 890 2211.27 926 2236.27 932C2302.27 950 2346.27 975 2393.27 1024C2457.27 1089 2481.27 1151 2481.27 1247C2480.27 1345 2455.27 1410 2393.27 1469C2347.27 1513 581.273 2699 494.273 2745C429.273 2779 332.273 2789 269.273 2768Z" sodipodi:nodetypes="cccccccccccccccccccccc"/>
+  <path id="shape2" transform="translate(11880.8854220455, 9760.62923804078)" fill="#000000" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M695.115 2525.37C629.115 2497.37 595.115 2468.37 505.115 2359.37C217.115 2013.37 96.1146 1788.37 29.1146 1474.37C2.11458 1348.37 -8.88542 1029.37 8.11458 894.371C64.1146 464.371 341.115 138.371 744.115 28.3708C844.115 1.37076 1036.11 -8.62924 1135.11 8.37076C1321.11 40.3708 1607.11 167.371 1824.11 313.371C1902.11 365.371 2063.11 497.371 2163.11 591.371L2242.11 664.371L2323.11 580.371C2501.11 394.371 2645.11 282.371 2806.11 208.371C2939.11 146.371 2994.11 135.371 3159.11 135.371C3308.11 135.371 3351.11 143.371 3494.11 191.371C3788.11 292.371 4046.11 573.371 4142.11 899.371C4191.11 1065.37 4194.11 1086.37 4193.11 1289.37C4193.11 1508.37 4180.11 1585.37 4108.11 1829.37C4052.11 2019.37 3985.11 2152.37 3915.11 2216.37C3848.11 2277.37 3790.11 2299.37 3695.11 2299.37C3603.11 2299.37 3521.11 2263.37 3461.11 2194.37C3366.11 2086.37 3354.11 1957.37 3426.11 1808.37C3506.11 1643.37 3551.11 1455.37 3552.11 1284.37C3552.11 1144.37 3536.11 1080.37 3470.11 969.371C3406.11 862.371 3329.11 806.371 3208.11 779.371C3160.11 768.371 3144.11 769.371 3105.11 782.371C3033.11 807.371 2919.11 892.371 2817.11 997.371C2630.11 1190.37 2559.11 1286.37 2559.11 1343.37C2559.11 1392.37 2518.11 1478.37 2473.11 1524.37C2347.11 1654.37 2148.11 1658.37 2011.11 1534.37C1968.11 1496.37 1909.11 1391.37 1909.11 1355.37C1909.11 1321.37 1846.11 1199.37 1801.11 1144.37C1778.11 1117.37 1715.11 1055.37 1662.11 1006.37C1435.11 802.371 1144.11 647.371 984.115 645.371C853.115 644.371 736.115 724.371 678.115 854.371C640.115 941.371 629.115 1128.37 654.115 1289.37C689.115 1522.37 754.115 1647.37 992.115 1934.37C1119.11 2086.37 1134.11 2118.37 1134.11 2229.37C1133.11 2329.37 1110.11 2389.37 1044.11 2455.37C984.115 2515.37 920.115 2542.37 830.115 2546.37C766.115 2549.37 744.115 2546.37 695.115 2525.37Z" sodipodi:nodetypes="ccccccccccccccccccccccccccccccccccccccc"/>
+ </g>
 </svg>

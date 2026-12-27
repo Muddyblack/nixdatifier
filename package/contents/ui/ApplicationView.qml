@@ -114,6 +114,7 @@ FullView {
     metaCache: engine.metaCache
     showPackageIcons: engine.settings.showPackageIcons
     iconStyle: engine.iconStyle
+    iconVariant: engine.iconVariant
     isNixOS: engine.isNixOS
 
     onViewModeChanged: mode => engine.activeViewMode = mode

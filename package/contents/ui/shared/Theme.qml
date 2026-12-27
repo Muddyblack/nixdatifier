@@ -29,6 +29,49 @@ QtObject {
     property var iconResolver: function (name) {
         return "";
     }
+    // Built-in icon styles, shipped with the package.
+    property var iconStyles: [
+        {
+            "name": "classic",
+            "path": Qt.resolvedUrl("../../../icons/styles/classic.svg").toString()
+        },
+        {
+            "name": "simple",
+            "path": Qt.resolvedUrl("../../../icons/styles/simple.svg").toString()
+        },
+        {
+            "name": "flat",
+            "path": Qt.resolvedUrl("../../../icons/styles/flat.svg").toString()
+        },
+        {
+            "name": "nixos",
+            "path": Qt.resolvedUrl("../../../icons/styles/nixos.svg").toString()
+        },
+        {
+            "name": "nyaxowos",
+            "path": Qt.resolvedUrl("../../../icons/styles/nyaxowos.svg").toString()
+        }
+    ]
+    function iconStylePath(name) {
+        const list = iconStyles;
+        const wanted = name || "classic";
+        for (const entry of list)
+            if (entry.name === wanted)
+                return entry.path;
+        for (const entry of list)
+            if (entry.name === "classic")
+                return entry.path;
+        return list.length ? list[0].path : "";
+    }
+    // Item.visible is local to the item: children of a hidden page or a closed
+    // popup still have visible=true. Animations must stop when any ancestor is
+    // hidden, or a spinner nobody sees keeps repainting the whole window.
+    function effectivelyVisible(item) {
+        for (let node = item; node; node = node.parent)
+            if (node.visible === false)
+                return false;
+        return true;
+    }
     function luminance(value) {
         const c = Qt.color(value);
         const linear = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);

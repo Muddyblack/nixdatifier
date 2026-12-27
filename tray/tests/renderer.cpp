@@ -1,6 +1,7 @@
 #include "TrayIconRenderer.h"
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QPainter>
 #include <QTemporaryDir>
 #include <QFile>
@@ -13,8 +14,36 @@ static void check(bool ok, const char *message) {
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
-    check(argc == 2, "provide the project icon path");
-    TrayIconRenderer renderer(QString::fromLocal8Bit(argv[1]));
+    check(argc == 2, "provide an icon path or the styles directory");
+    QString iconPath = QString::fromLocal8Bit(argv[1]);
+    if (QFileInfo(iconPath).isDir()) {
+        const auto styles = TrayIconRenderer::collectStyles(iconPath);
+        check(styles.size() == 5, "five built-in styles");
+        TrayIconRenderer variantRenderer(styles);
+        int index = 0;
+        for (const QString &name : {QStringLiteral("classic"), QStringLiteral("simple"), QStringLiteral("flat"),
+                                    QStringLiteral("nixos"), QStringLiteral("nyaxowos")}) {
+            check(styles.contains(name), "expected style is present");
+            if (index++ > 0)
+                check(variantRenderer.setVariant(name), "built-in style loads");
+            check(variantRenderer.isValid(), "style artwork is valid");
+            check(variantRenderer.setAppearance("colored", QColor("#91bcff"), 0), "style appearance loads");
+            const auto image = variantRenderer.frame(0).pixmap(64, 64).toImage();
+            bool painted = false;
+            for (int y = 0; y < image.height() && !painted; ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    if (qAlpha(image.pixel(x, y)) != 0) {
+                        painted = true;
+                        break;
+                    }
+            if (!painted) {
+                std::fprintf(stderr, "FAIL: style %s renders\n", qPrintable(name));
+                return 1;
+            }
+        }
+        iconPath = styles.value(QStringLiteral("classic"));
+    }
+    TrayIconRenderer renderer(iconPath);
     check(renderer.isValid(), "project SVG loads");
     check(renderer.setAppearance("colored", QColor("#91bcff"), 0), "first appearance loads");
     QElapsedTimer timer;
@@ -58,7 +87,7 @@ int main(int argc, char **argv) {
     renderer.setAppearance("colored", QColor("#91bcff"), 101);
     renderer.frame(0);
     check(!renderer.setAppearance("colored", QColor("#91bcff"), 999), "99+ badge does not redraw for equivalent counts");
-    QSvgRenderer svg(QString::fromLocal8Bit(argv[1]));
+    QSvgRenderer svg(iconPath);
     timer.restart();
     for (int i = 0; i < 60; ++i) {
         QImage glyph(64,64,QImage::Format_ARGB32_Premultiplied); glyph.fill(Qt::transparent);
