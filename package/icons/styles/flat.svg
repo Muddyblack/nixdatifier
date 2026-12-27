@@ -1,0 +1,39 @@
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN" "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
+<!-- Created using Krita: https://krita.org -->
+<svg xmlns="http://www.w3.org/2000/svg" 
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    xmlns:krita="http://krita.org/namespaces/svg/krita"
+    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+    width="77.04pt"
+    height="77.04pt"
+    viewBox="0 0 77.04 77.04">
+<defs>
+  <linearGradient id="gradient0" gradientTransform="translate(1.28682013356012, -3.60635780298312)" gradientUnits="objectBoundingBox" x1="-1.26648440087471" y1="3.63768800960896" x2="-0.112980477242493" y2="4.15185423392965" spreadMethod="pad">
+   <stop stop-color="#ed12d9" offset="0" stop-opacity="1"/>
+   <stop stop-color="#23d8fb" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient1" gradientTransform="translate(5.27799606593015, -7.02793122701246)" gradientUnits="objectBoundingBox" x1="-5.20120235360556" y1="7.03445048942064" x2="-4.16468616252643" y2="7.49647039008884" spreadMethod="pad">
+   <stop stop-color="#ea7a2f" offset="0" stop-opacity="1"/>
+   <stop stop-color="#f40eda" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient2" gradientTransform="translate(1.28682013356012, -3.60635780298312)" gradientUnits="objectBoundingBox" x1="-1.26648440087471" y1="3.63768800960896" x2="-0.112980477242492" y2="4.15185423392965" spreadMethod="pad">
+   <stop stop-color="#fb3b02" offset="0" stop-opacity="1"/>
+   <stop stop-color="#e3722e" offset="0.173278003931046" stop-opacity="1"/>
+   <stop stop-color="#fd9231" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient3" gradientTransform="translate(1.28682013356012, -3.60635780298312)" gradientUnits="objectBoundingBox" x1="-1.26648440087471" y1="3.63768800960896" x2="-0.112980477242493" y2="4.15185423392965" spreadMethod="pad">
+   <stop stop-color="#683cf6" offset="0" stop-opacity="1"/>
+   <stop stop-color="#f40eda" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient4" gradientTransform="translate(5.27799606593015, -7.02793122701246)" gradientUnits="objectBoundingBox" x1="-5.20120235360556" y1="7.03445048942064" x2="-4.16468616252643" y2="7.49647039008884" spreadMethod="pad">
+   <stop stop-color="#e616d8" offset="0" stop-opacity="1"/>
+   <stop stop-color="#f40eda" offset="1" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="gradient5" gradientTransform="translate(5.27799606593016, -7.02793122701246)" gradientUnits="objectBoundingBox" x1="-5.20120235360556" y1="7.03445048942064" x2="-4.16468616252643" y2="7.49647039008884" spreadMethod="pad">
+   <stop stop-color="#23d8fb" offset="0" stop-opacity="1"/>
+   <stop stop-color="#433cf6" offset="1" stop-opacity="1"/>
+  </linearGradient>
+ </defs>
+<path id="path3336-6" transform="matrix(0.0767752374579154 -0.132978612040275 0.132978612040275 0.0767752374579154 28.5189452190961 57.4732091487498)" fill="url(#gradient0)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8816Z" sodipodi:nodetypes="cccccccccc"/><path id="path4260-0" transform="matrix(0.153550474915831 0 0 0.153550474915831 17.1103886263637 39.3442951195507)" fill="url(#gradient1)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8817Z" sodipodi:nodetypes="cccccccccc"/><path id="path3336-6_44691db8" transform="matrix(0.0767752374579154 0.132978612040275 -0.132978612040275 0.0767752374579154 27.0792576431082 20.4196778394743)" fill="url(#gradient2)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8816Z" sodipodi:nodetypes="cccccccccc"/><path id="path3336-6_200cee3a" transform="matrix(-0.153550474915831 0 0 -0.153550474915831 59.9519753479864 37.6957050521311)" fill="url(#gradient3)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8816Z" sodipodi:nodetypes="cccccccccc"/><path id="path4260-0_25afea6c" transform="matrix(-0.0767752374579154 0.132978612040275 -0.132978612040275 -0.0767752374579154 48.465911407566 19.4921466326753)" fill="url(#gradient4)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8817Z" sodipodi:nodetypes="cccccccccc"/><path id="path4260-0_66eb79b5" transform="matrix(-0.0767752374579154 -0.132978612040275 0.132978612040275 -0.0767752374579154 49.9404788764503 56.6153274282847)" fill="url(#gradient5)" fill-rule="evenodd" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M41.6335 0L163.83 211.675L107.673 212.202L75.0497 155.333L42.1932 211.898L14.2909 211.887L0 187.197L46.8105 106.707L13.581 48.8817Z" sodipodi:nodetypes="cccccccccc"/>
+</svg>
