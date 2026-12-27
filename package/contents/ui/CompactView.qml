@@ -15,6 +15,7 @@ Item {
     required property string compactStyle
     required property bool compactShowBadge
     required property string iconStyle
+    required property string iconVariant
     readonly property bool pill: compactStyle === "pill"
     implicitWidth: pill ? 100 : 36
     implicitHeight: 36
@@ -37,6 +38,7 @@ Item {
             working: root.isSpinning
             motion: root.enableMotion
             style: root.iconStyle
+            variant: root.iconVariant
             accent: root.accentColor
         }
         Text {
@@ -54,6 +56,7 @@ Item {
         working: root.isSpinning
         motion: root.enableMotion
         style: root.iconStyle
+        variant: root.iconVariant
         accent: root.accentColor
     }
     Text {

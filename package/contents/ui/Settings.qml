@@ -45,6 +45,7 @@ QtObject {
     property color customTextColor: "#ffffff"
     property bool enableGlow: true
     property string iconStyle: "colored"
+    property string iconVariant: "classic"
     property string diffViewMode: "compact"
     property bool showPackageIcons: true
     property string compactStyle: "icon"

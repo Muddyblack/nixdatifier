@@ -819,6 +819,16 @@ printf 403
             self.assertEqual({k: v for k, v in host.items() if k not in host_only}, xml, name)
         self.assertEqual(schema, set(xml))
         self.assertEqual(aliases, set(xml) | {name + "Default" for name in xml})
+        self.assertEqual(xml["iconVariant"], "classic", "classic is the default icon style")
+        schema_text = (ui / "SettingsSchema.js").read_text()
+        start = schema_text.index('"key": "iconVariant"')
+        end = schema_text.find('"key":', start + 1)
+        variant_block = schema_text[start : end if end > 0 else len(schema_text)]
+        variants = re.findall(r'"value": "(\w+)"', variant_block)
+        self.assertEqual(variants, ["classic", "simple", "flat", "nixos", "nyaxowos"])
+        styles = ui.parents[1] / "icons/styles"
+        for name in variants:
+            self.assertTrue((styles / f"{name}.svg").is_file(), name)
 
     def test_flake_context_fingerprint_changes(self):
         flake = self.root / "flake directory"

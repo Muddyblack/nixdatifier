@@ -12,6 +12,7 @@ ColumnLayout {
     property bool working: false
     property bool enableMotion: true
     property string iconStyle: "colored"
+    property string iconVariant: "classic"
     property color textColor: UI.Theme.textColor
     property color accentColor: UI.Theme.highlightColor
     property real fs: 1
@@ -42,6 +43,7 @@ ColumnLayout {
             working: header.working && header.visible
             motion: header.enableMotion
             style: header.iconStyle
+            variant: header.iconVariant
             accent: header.accentColor
         }
         Text {

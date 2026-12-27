@@ -102,6 +102,7 @@ Pane {
     required property string lastActivationTime
     required property string uptime
     required property string iconStyle
+    required property string iconVariant
     required property bool isNixOS
     required property real diskStoreBytes
     required property real diskReclaimableBytes
@@ -451,6 +452,7 @@ Pane {
                     working: fullView.isSpinning && fullView.uiActive
                     motion: fullView.enableMotion
                     style: fullView.iconStyle
+                    variant: fullView.iconVariant
                     accent: fullView.accentColor
                 }
                 ColumnLayout {
@@ -789,6 +791,7 @@ Pane {
                 metaCache: fullView.metaCache
                 showPackageIcons: fullView.showPackageIcons
                 iconStyle: fullView.iconStyle
+                iconVariant: fullView.iconVariant
                 configDiffCache: fullView.configDiffCache
 
                 onSelectGen: n => fullView.selectGen(n)
@@ -1404,6 +1407,7 @@ Pane {
             working: fullView.isSpinning && fullView.uiActive
             enableMotion: fullView.enableMotion
             iconStyle: fullView.iconStyle
+            iconVariant: fullView.iconVariant
             onCloseRequested: fullView.closeRebuild()
             onPlanRequested: fullView.rebuildPlanRequested()
             onStartRequested: mode => fullView.rebuildStartRequested(mode)
@@ -1441,6 +1445,7 @@ Pane {
             working: fullView.isSpinning && fullView.uiActive
             enableMotion: fullView.enableMotion
             iconStyle: fullView.iconStyle
+            iconVariant: fullView.iconVariant
             onCloseRequested: fullView.closePush()
             onStatusRequested: fullView.gitStatusRequested()
             isPulling: fullView.isPulling
@@ -1465,6 +1470,7 @@ Pane {
             working: fullView.isSpinning && fullView.uiActive
             enableMotion: fullView.enableMotion
             iconStyle: fullView.iconStyle
+            iconVariant: fullView.iconVariant
             onCloseRequested: fullView.closeCommands()
             onConfigureRequested: {
                 fullView.closeCommands();
@@ -1495,6 +1501,7 @@ Pane {
                 working: fullView.isSpinning && fullView.uiActive
                 enableMotion: fullView.enableMotion
                 iconStyle: fullView.iconStyle
+                iconVariant: fullView.iconVariant
                 textColor: fullView.textColor
                 accentColor: fullView.accentColor
                 fs: fullView.fs

@@ -167,6 +167,9 @@
         <entry name="iconStyle" type="String">
             <default>colored</default>
         </entry>
+        <entry name="iconVariant" type="String">
+            <default>classic</default>
+        </entry>
 
         <!-- Diff view mode: "compact" | "detailed" -->
         <entry name="diffViewMode" type="String">

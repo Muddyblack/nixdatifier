@@ -14,6 +14,7 @@ FocusScope {
     property bool working: false
     property bool enableMotion: true
     property string iconStyle: "colored"
+    property string iconVariant: "classic"
     readonly property var entries: Array.isArray(commands) ? commands.filter(c => c && typeof c.cmd === "string" && c.cmd.trim()).slice(0, 4) : []
     signal closeRequested
     signal configureRequested
@@ -38,6 +39,7 @@ FocusScope {
             working: root.working && root.visible
             enableMotion: root.enableMotion
             iconStyle: root.iconStyle
+            iconVariant: root.iconVariant
             textColor: root.textColor
             accentColor: root.accentColor
             fs: root.fs

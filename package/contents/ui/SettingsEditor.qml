@@ -212,12 +212,14 @@ QQC.Pane {
                 radius: 10
                 color: tone.sunk
                 border.color: tone.line2
-                Image {
+                UI.Flake {
                     anchors.centerIn: parent
                     width: 24
                     height: 24
-                    source: Qt.resolvedUrl("../../icon.png")
-                    sourceSize: Qt.size(60, 60)
+                    variant: editor.settings.iconVariant || "classic"
+                    style: editor.settings.iconStyle || "colored"
+                    accent: editor.settings.accentColor || UI.Theme.highlightColor
+                    motion: false
                 }
             }
             ColumnLayout {
@@ -363,10 +365,13 @@ QQC.Pane {
                                 Row {
                                     anchors.centerIn: parent
                                     spacing: 12
-                                    Image {
+                                    UI.Flake {
                                         width: 26
                                         height: 26
-                                        source: Qt.resolvedUrl("../../icon.png")
+                                        variant: editor.settings.iconVariant || "classic"
+                                        style: editor.settings.iconStyle || "colored"
+                                        accent: editor.settings.accentColor || UI.Theme.highlightColor
+                                        motion: false
                                     }
                                     Text {
                                         text: qsTr("Generation 142")
@@ -445,6 +450,8 @@ QQC.Pane {
                             sourceComponent: ProjectInfoPane {
                                 tone: editor.tone
                                 showBranding: false
+                                iconVariant: editor.settings.iconVariant || "classic"
+                                iconStyle: editor.settings.iconStyle || "colored"
                                 currentVersion: editor.currentVersion
                                 onlineEnabled: editor.infoOnlineEnabled
                             }

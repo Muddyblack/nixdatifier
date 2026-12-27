@@ -99,6 +99,7 @@ ShellRoot {
             property color customTextColor: "#ffffff"
             property bool enableGlow: true
             property string iconStyle: "colored"
+            property string iconVariant: "classic"
             property string diffViewMode: "compact"
             property bool showPackageIcons: true
             property string compactStyle: "icon"
@@ -162,6 +163,7 @@ ShellRoot {
             property bool working: core.isSpinning
             property bool motion: cfg.enableMotion && cfg.compactAnimateIcon
             property string iconStyle: cfg.iconStyle
+            property string iconVariant: cfg.iconVariant
             property string accent: String(cfg.accentColor)
             property string summary: core.toolTipMainText + "\n" + core.toolTipSubText
             property int updates: cfg.compactShowBadge ? core.flakeUpdates.length : 0
@@ -243,6 +245,7 @@ ShellRoot {
                 compactStyle: "pill"
                 compactShowBadge: cfg.compactShowBadge
                 iconStyle: cfg.iconStyle
+                iconVariant: cfg.iconVariant
                 onToggleExpanded: root.popupOpen = !root.popupOpen
             }
             MouseArea {

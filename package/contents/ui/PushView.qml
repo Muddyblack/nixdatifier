@@ -25,6 +25,7 @@ FocusScope {
     property bool working: false
     property bool enableMotion: true
     property string iconStyle: "colored"
+    property string iconVariant: "classic"
     property bool showAll: false
     property bool showOutput: false
 
@@ -112,6 +113,7 @@ FocusScope {
             working: view.working && view.visible
             enableMotion: view.enableMotion
             iconStyle: view.iconStyle
+            iconVariant: view.iconVariant
             textColor: view.textColor
             accentColor: view.accentColor
             fs: view.fs

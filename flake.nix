@@ -66,7 +66,7 @@
               fileset = pkgs.lib.fileset.unions [
                 ./package/metadata.json
                 ./package/icon-emblem.png
-                ./package/icon-emblem.svg
+                ./package/icons/styles
                 ./package/contents/tools
                 ./package/contents/code
                 ./package/contents/icons
@@ -79,8 +79,9 @@
               runHook preInstall
               dest="$out/share/nixdatifier/package"
               mkdir -p "$dest/contents" "$out/bin"
-              cp metadata.json icon-emblem.png icon-emblem.svg "$dest/"
-              install -Dm644 icon-emblem.svg "$out/share/icons/hicolor/scalable/apps/nixdatifier.svg"
+              cp metadata.json icon-emblem.png "$dest/"
+              cp -r icons "$dest/"
+              install -Dm644 icons/styles/classic.svg "$out/share/icons/hicolor/scalable/apps/nixdatifier.svg"
               cp -r contents/tools contents/code contents/icons "$dest/contents/"
               ${pkgs.bash}/bin/bash contents/tools/sh/nixdatifier completion bash > nixdatifier.bash
               ${pkgs.bash}/bin/bash contents/tools/sh/nixdatifier completion zsh > nixdatifier.zsh
@@ -129,7 +130,7 @@
               chmod 700 "\$runtime_dir"
               # A previous session may have died mid-operation; don't let the tray start from its state.
               rm -f "\$runtime_dir/status.json"
-              ${tray}/bin/nixdatifier-tray ${pkgs.quickshell}/bin/qs "$dest" "\$runtime_dir/status.json" "$dest/package/icon-emblem.svg" &
+              ${tray}/bin/nixdatifier-tray ${pkgs.quickshell}/bin/qs "$dest" "\$runtime_dir/status.json" "$dest/package/icons/styles" &
               tray_pid=\$!
               trap 'kill "\$tray_pid" 2>/dev/null || true' EXIT
               ${pkgs.quickshell}/bin/qs --no-duplicate --path "$dest" "\$@"
