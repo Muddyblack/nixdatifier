@@ -124,3 +124,5 @@ Stars, bug reports, and translations help just as much. For a bug report, paste 
 ## License
 
 [MIT](LICENSE)
+
+The icon artwork is based on the NixOS logo and is licensed under CC BY 4.0; see [icon attribution](package/icons/styles/ATTRIBUTION.md).
